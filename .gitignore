@@ -1,0 +1,23 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Expo
+.expo/
+dist/
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+
+# Windows temp
+AppData/
+Temp/
+*.tmp
+
+# VS Code
+.vscode/
+
+# Python language server junk
+python-languageserver-cancellation/

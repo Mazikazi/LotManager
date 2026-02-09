@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Car Inventory",
+    "slug": "car-inventory",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0f0f0f"
+    },
+    "android": {
+      "package": "com.mazin.carinventory",
+      "versionCode": 1
+    },
+    "owner": "mazin_kazi",
+    "extra": {
+      "eas": {
+        "projectId": "b8843fb5-419a-4919-90a8-2d053e0a6d78"
+      }
+    }
+  }
+}

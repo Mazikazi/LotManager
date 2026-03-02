@@ -1,1 +1,554 @@
-// SoldCarsScreen implemented earlier
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, Text, FlatList, Image, TouchableOpacity, Modal, TextInput, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { db, formatDate, getDaysInStock } from '../db/database';
+import { useTheme } from '../utils/ThemeContext';
+import { formatNumber } from '../utils/helpers';
+import LayoutToggle, { useLayoutMode } from '../components/LayoutToggle';
+import EmptyState from '../components/EmptyState';
+import { createSharedStyles } from '../styles/sharedStyles';
+import { createSoldCarsStyles } from '../styles/soldCarsStyles';
+import { validatePrice } from '../utils/validation';
+import logger from '../utils/logger';
+import GradientBackground from '../components/GradientBackground';
+
+export default function SoldCarsScreen({ navigation }) {
+  const { theme } = useTheme();
+  const styles = useMemo(() => ({ ...createSharedStyles(theme), ...createSoldCarsStyles(theme) }), [theme]);
+
+  const [soldCars, setSoldCars] = useState([]);
+  const [totalRevenue, setTotalRevenue] = useState(0);
+  const [totalProfit, setTotalProfit] = useState(0);
+  const [selectedCar, setSelectedCar] = useState(null);
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [newSoldPrice, setNewSoldPrice] = useState('');
+  const [actionMenuVisible, setActionMenuVisible] = useState(false);
+  const [layoutMode, changeLayout] = useLayoutMode('sold_cars_layout');
+
+  const loadSoldCars = () => {
+    try {
+      const cars = db.getAllSync(
+        `SELECT * FROM cars WHERE status IN ('SOLD', 'EXCHANGED') ORDER BY created_at DESC`
+      );
+      setSoldCars(cars);
+
+      // Only count actual SOLD cars for revenue/profit (not exchanges)
+      const totals = db.getFirstSync(
+        `SELECT SUM(sold_price) as revenue, SUM(sold_price - purchase_price) as profit 
+         FROM cars WHERE status = 'SOLD'`
+      );
+
+      setTotalRevenue(totals?.revenue || 0);
+      setTotalProfit(totals?.profit || 0);
+    } catch (error) {
+      logger.error('Error loading sold cars:', error);
+    }
+  };
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', loadSoldCars);
+    return unsubscribe;
+  }, [navigation]);
+
+  const openActionMenu = (car) => {
+    setSelectedCar(car);
+    setActionMenuVisible(true);
+  };
+
+  const openEditModal = () => {
+    setNewSoldPrice(selectedCar?.sold_price?.toString() || '');
+    setActionMenuVisible(false);
+    setEditModalVisible(true);
+  };
+
+  const updateSoldPrice = () => {
+    if (!newSoldPrice) {
+      Alert.alert('Error', 'Please enter a valid price');
+      return;
+    }
+
+    const cleanPrice = validatePrice(newSoldPrice);
+    if (cleanPrice == null) {
+      Alert.alert('Error', 'Please enter a valid numeric price');
+      return;
+    }
+
+    try {
+      db.runSync(
+        `UPDATE cars SET sold_price = ? WHERE id = ?`,
+        [cleanPrice, selectedCar.id]
+      );
+
+      Alert.alert('Success', 'Sale price updated successfully!');
+      setEditModalVisible(false);
+      loadSoldCars();
+    } catch (error) {
+      logger.error('Failed to update price:', error);
+      Alert.alert('Error', 'Failed to update price. Please try again.');
+    }
+  };
+
+  const bringBackToStock = () => {
+    Alert.alert(
+      'Bring Back to Stock',
+      'Are you sure you want to move this car back to in-stock?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm',
+          onPress: () => {
+            try {
+              db.runSync(
+                `UPDATE cars SET status = 'IN', sold_price = NULL, sold_at = NULL WHERE id = ?`,
+                [selectedCar.id]
+              );
+
+              Alert.alert('Success', 'Car moved back to stock!');
+              setActionMenuVisible(false);
+              loadSoldCars();
+            } catch (error) {
+              logger.error('Failed to move car back to stock:', error);
+              Alert.alert('Error', 'Failed to move car. Please try again.');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const deleteCar = () => {
+    Alert.alert(
+      'Delete Car',
+      'Are you sure you want to permanently delete this car record?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            try {
+              db.runSync(`DELETE FROM cars WHERE id = ?`, [selectedCar.id]);
+              Alert.alert('Success', 'Car deleted successfully!');
+              setActionMenuVisible(false);
+              loadSoldCars();
+            } catch (error) {
+              logger.error('Failed to delete car:', error);
+              Alert.alert('Error', 'Failed to delete car. Please try again.');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  // ── Full Card Layout ──────────────────────────────────────────────────
+  const renderFullCard = ({ item }) => {
+    const isExchanged = item.status === 'EXCHANGED';
+    const profit = isExchanged ? 0 : (item.sold_price || 0) - (item.purchase_price || 0);
+    const isProfit = profit >= 0;
+
+    return (
+      <TouchableOpacity
+        style={styles.carCardFull}
+        onPress={() => openActionMenu(item)}
+        activeOpacity={0.7}
+      >
+        <View style={styles.imageContainer}>
+          {item.image_uri ? (
+            <Image source={{ uri: item.image_uri }} style={styles.carImageFull} />
+          ) : (
+            <View style={styles.noImageFull}>
+              <MaterialCommunityIcons name="camera" size={48} color={theme.textSecondary} />
+            </View>
+          )}
+          {isExchanged && (
+            <View style={styles.exchangeTag}>
+              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.textPrimary} />
+              <Text style={styles.exchangeTagText}>Exchanged</Text>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.carDetails}>
+          <Text style={styles.carTitle} numberOfLines={1}>
+            {item.plate_number || item.model_name || 'Unknown Car'}
+          </Text>
+          {item.model_name && item.plate_number && (
+            <Text style={styles.carSubtitle} numberOfLines={1}>{item.model_name}</Text>
+          )}
+
+          <View style={styles.carMetaRow}>
+            {item.year && (
+              <View style={styles.metaBadge}>
+                <MaterialCommunityIcons name="calendar" size={13} color={theme.textSecondary} />
+                <Text style={styles.metaBadgeText}>{item.year}</Text>
+              </View>
+            )}
+            {item.created_at && (
+              <View style={styles.metaBadge}>
+                <MaterialCommunityIcons name="inbox-arrow-down" size={13} color={theme.textSecondary} />
+                <Text style={styles.metaBadgeText}>Added: {formatDate(item.created_at)}</Text>
+              </View>
+            )}
+          </View>
+          <View style={styles.carMetaRow}>
+            {item.sold_at && (
+              <View style={styles.metaBadge}>
+                <MaterialCommunityIcons name={isExchanged ? 'swap-horizontal' : 'cash'} size={13} color={theme.textSecondary} />
+                <Text style={styles.metaBadgeText}>
+                  {isExchanged ? 'Exchanged' : 'Sold'}: {formatDate(item.sold_at)}
+                </Text>
+              </View>
+            )}
+            {item.created_at && item.sold_at && (
+              <View style={[styles.metaBadge, { backgroundColor: theme.primaryAccent }]}>
+                <MaterialCommunityIcons name="timer-outline" size={13} color={theme.textPrimary} />
+                <Text style={[styles.metaBadgeText, { color: theme.textPrimary }]}>
+                  {getDaysInStock(item.created_at, item.sold_at)} days
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {isExchanged ? (
+            <View style={styles.exchangeInfoBadge}>
+              <MaterialCommunityIcons name="swap-horizontal" size={14} color={theme.textPrimary} />
+              <Text style={styles.exchangeInfoText}>Exchanged — No Revenue</Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.priceRow}>
+                <View style={styles.priceItem}>
+                  <Text style={styles.priceLabel}>Purchase</Text>
+                  <Text style={styles.purchasePrice}>
+                    ₹{item.purchase_price ? item.purchase_price.toLocaleString() : '0'}
+                  </Text>
+                </View>
+
+                <View style={styles.priceArrow}>
+                  <MaterialCommunityIcons name="arrow-right" size={18} color={theme.textSecondary} />
+                </View>
+
+                <View style={styles.priceItem}>
+                  <Text style={styles.priceLabel}>Sold</Text>
+                  <Text style={styles.soldPrice}>
+                    ₹{item.sold_price ? item.sold_price.toLocaleString() : '0'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={[styles.profitBadge, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
+                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={14} color={theme.textPrimary} />
+                <Text style={styles.profitText}>
+                  {isProfit ? 'Profit' : 'Loss'}: {isProfit ? '+' : ''}₹{profit.toLocaleString()}
+                </Text>
+              </View>
+            </>
+          )}
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  // ── Compact Card Layout ───────────────────────────────────────────────
+  const renderCompactCard = ({ item }) => {
+    const isExchanged = item.status === 'EXCHANGED';
+    const profit = isExchanged ? 0 : (item.sold_price || 0) - (item.purchase_price || 0);
+    const isProfit = profit >= 0;
+
+    return (
+      <TouchableOpacity
+        style={styles.carCardCompact}
+        onPress={() => openActionMenu(item)}
+        activeOpacity={0.7}
+      >
+        {item.image_uri ? (
+          <Image source={{ uri: item.image_uri }} style={styles.carImageCompact} />
+        ) : (
+          <View style={styles.noImageCompact}>
+            <MaterialCommunityIcons name="camera" size={32} color={theme.textSecondary} />
+          </View>
+        )}
+
+        <View style={styles.carDetailsCompact}>
+          <Text style={styles.carTitleCompact} numberOfLines={1}>
+            {item.plate_number || item.model_name || 'Unknown Car'}
+          </Text>
+          {item.model_name && item.plate_number && (
+            <Text style={styles.carSubtitleCompact} numberOfLines={1}>{item.model_name}</Text>
+          )}
+
+          {isExchanged ? (
+            <View style={styles.exchangeTagCompact}>
+              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.textPrimary} />
+              <Text style={styles.exchangeTagTextCompact}>Exchanged</Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.compactPriceRow}>
+                <Text style={styles.compactPurchasePrice}>
+                  ₹{item.purchase_price ? item.purchase_price.toLocaleString() : '0'}
+                </Text>
+                <MaterialCommunityIcons name="arrow-right" size={13} color={theme.textSecondary} style={{ marginHorizontal: 4 }} />
+                <Text style={styles.compactSoldPrice}>
+                  ₹{item.sold_price ? item.sold_price.toLocaleString() : '0'}
+                </Text>
+              </View>
+
+              <View style={[styles.profitBadgeCompact, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
+                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={12} color={theme.textPrimary} />
+                <Text style={styles.profitTextCompact}>
+                  {isProfit ? '+' : ''}₹{profit.toLocaleString()}
+                </Text>
+              </View>
+            </>
+          )}
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  // ── Grid Card Layout ──────────────────────────────────────────────────
+  const renderGridCard = ({ item }) => {
+    const isExchanged = item.status === 'EXCHANGED';
+    const profit = isExchanged ? 0 : (item.sold_price || 0) - (item.purchase_price || 0);
+    const isProfit = profit >= 0;
+
+    return (
+      <TouchableOpacity
+        style={styles.carCardGrid}
+        onPress={() => openActionMenu(item)}
+        activeOpacity={0.7}
+      >
+        {item.image_uri ? (
+          <Image source={{ uri: item.image_uri }} style={styles.carImageGrid} />
+        ) : (
+          <View style={styles.noImageGrid}>
+            <MaterialCommunityIcons name="camera" size={40} color={theme.textSecondary} />
+          </View>
+        )}
+
+        <View style={styles.carDetailsGrid}>
+          <Text style={styles.carTitleGrid} numberOfLines={2}>
+            {item.plate_number || item.model_name || 'Unknown Car'}
+          </Text>
+
+          {isExchanged ? (
+            <View style={styles.exchangeTagGrid}>
+              <MaterialCommunityIcons name="swap-horizontal" size={10} color={theme.textPrimary} />
+              <Text style={styles.exchangeTagTextGrid}>Exchanged</Text>
+            </View>
+          ) : (
+            <>
+              <Text style={styles.carPriceGrid}>
+                ₹{item.sold_price ? item.sold_price.toLocaleString() : '0'}
+              </Text>
+
+              <View style={[styles.profitBadgeGrid, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
+                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={11} color={theme.textPrimary} />
+                <Text style={styles.profitTextGrid}>
+                  {isProfit ? '+' : ''}₹{profit.toLocaleString()}
+                </Text>
+              </View>
+            </>
+          )}
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.primaryBg }} edges={['top']}>
+      <GradientBackground>
+        <View style={styles.container}>
+          {/* Summary Cards */}
+          <View style={styles.summaryContainer}>
+            <View style={styles.summaryCard}>
+              <View style={styles.summaryCardIcon}>
+                <MaterialCommunityIcons name="cash" size={24} color={theme.textPrimary} />
+              </View>
+              <Text style={styles.summaryLabel}>Total Revenue</Text>
+              <Text style={styles.summaryValue}>₹{totalRevenue.toLocaleString()}</Text>
+            </View>
+
+            <View style={[styles.summaryCard, {
+              backgroundColor: totalProfit >= 0 ? theme.successButton : theme.dangerButton
+            }]}>
+              <View style={styles.summaryCardIcon}>
+                <MaterialCommunityIcons name={totalProfit >= 0 ? 'trending-up' : 'trending-down'} size={24} color={theme.textPrimary} />
+              </View>
+              <Text style={styles.summaryLabel}>Total Profit</Text>
+              <Text style={styles.summaryValue}>
+                {totalProfit >= 0 ? '+' : ''}₹{totalProfit.toLocaleString()}
+              </Text>
+            </View>
+          </View>
+
+          {/* Stats Bar */}
+          <View style={styles.statsBar}>
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>{soldCars.length}</Text>
+              <Text style={styles.statLabel}>Cars Sold</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>
+                ₹{soldCars.length > 0 ? formatNumber(Math.round(totalRevenue / soldCars.length)) : '0'}
+              </Text>
+              <Text style={styles.statLabel}>Avg. Sale Price</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>
+                ₹{soldCars.length > 0 ? formatNumber(Math.round(totalProfit / soldCars.length)) : '0'}
+              </Text>
+              <Text style={styles.statLabel}>Avg. Profit</Text>
+            </View>
+          </View>
+
+          {/* Layout Toggle */}
+          <LayoutToggle layoutMode={layoutMode} onChangeLayout={changeLayout} />
+
+          {/* Sold Cars List */}
+          {soldCars.length === 0 ? (
+            <EmptyState
+              icon="chart-bar"
+              title="No cars sold yet"
+              subtitle="Sell your first car to see it here"
+              buttonText="View In-Stock Cars"
+              onButtonPress={() => navigation.navigate('Cars')}
+            />
+          ) : (
+            <FlatList
+              data={soldCars}
+              renderItem={layoutMode === 'full' ? renderFullCard : layoutMode === 'compact' ? renderCompactCard : renderGridCard}
+              keyExtractor={item => item.id.toString()}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={false}
+              numColumns={layoutMode === 'grid' ? 2 : 1}
+              key={layoutMode}
+            />
+          )}
+
+          {/* Action Menu Modal */}
+          <Modal
+            visible={actionMenuVisible}
+            transparent={true}
+            animationType="fade"
+            onRequestClose={() => setActionMenuVisible(false)}
+          >
+            <TouchableOpacity
+              style={styles.modalOverlay}
+              activeOpacity={1}
+              onPress={() => setActionMenuVisible(false)}
+            >
+              <View style={styles.actionMenuContent}>
+                <Text style={styles.actionMenuTitle}>
+                  {selectedCar?.plate_number || selectedCar?.model_name}
+                </Text>
+
+                <TouchableOpacity
+                  style={styles.actionMenuItem}
+                  onPress={openEditModal}
+                >
+                  <MaterialCommunityIcons name="pencil" size={24} color={theme.textPrimary} style={{ marginRight: 15 }} />
+                  <Text style={styles.actionMenuText}>Edit Sale Price</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.actionMenuItem}
+                  onPress={bringBackToStock}
+                >
+                  <MaterialCommunityIcons name="undo" size={24} color={theme.textPrimary} style={{ marginRight: 15 }} />
+                  <Text style={styles.actionMenuText}>Bring Back to Stock</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.actionMenuItem, styles.actionMenuItemDanger]}
+                  onPress={deleteCar}
+                >
+                  <MaterialCommunityIcons name="delete" size={24} color={theme.dangerButton} style={{ marginRight: 15 }} />
+                  <Text style={[styles.actionMenuText, styles.actionMenuTextDanger]}>Delete Car</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.actionMenuCancel}
+                  onPress={() => setActionMenuVisible(false)}
+                >
+                  <Text style={styles.actionMenuCancelText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+            </TouchableOpacity>
+          </Modal>
+
+          {/* Edit Sale Price Modal */}
+          <Modal
+            visible={editModalVisible}
+            transparent={true}
+            animationType="slide"
+            onRequestClose={() => setEditModalVisible(false)}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.editModalContent}>
+                <MaterialCommunityIcons name="pencil" size={46} color={theme.primaryAccent} style={{ alignSelf: 'center', marginBottom: 16 }} />
+                <Text style={styles.modalTitle}>Edit Sale Price</Text>
+                <Text style={styles.modalSubtitle}>
+                  {selectedCar?.plate_number || selectedCar?.model_name}
+                </Text>
+
+                <View style={styles.modalInfoCard}>
+                  <Text style={styles.modalInfoLabel}>Purchase Price</Text>
+                  <Text style={styles.modalInfoValue}>
+                    ₹{selectedCar?.purchase_price?.toLocaleString() || 0}
+                  </Text>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>New Sold Price (₹)</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    placeholder="Enter new selling price"
+                    placeholderTextColor={theme.textSecondary}
+                    value={newSoldPrice}
+                    onChangeText={setNewSoldPrice}
+                    keyboardType="numeric"
+                  />
+                </View>
+
+                {newSoldPrice && (
+                  <View style={[styles.profitPreview, {
+                    backgroundColor: (parseInt(newSoldPrice) - (selectedCar?.purchase_price || 0)) >= 0
+                      ? theme.successButton
+                      : theme.dangerButton
+                  }]}>
+                    <Text style={styles.profitPreviewText}>
+                      {(parseInt(newSoldPrice) - (selectedCar?.purchase_price || 0)) >= 0 ? 'Profit' : 'Loss'}:
+                      {' '}₹{Math.abs(parseInt(newSoldPrice) - (selectedCar?.purchase_price || 0)).toLocaleString()}
+                    </Text>
+                  </View>
+                )}
+
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={styles.cancelButton}
+                    onPress={() => setEditModalVisible(false)}
+                  >
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.confirmButton}
+                    onPress={updateSoldPrice}
+                  >
+                    <Text style={styles.confirmButtonText}>Update Price</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
+        </View>
+      </GradientBackground>
+    </SafeAreaView>
+  );
+}

@@ -1,29 +1,79 @@
-
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useEffect } from 'react';
 import { initDB } from './src/db/database';
+import { ThemeProvider, useTheme } from './src/utils/ThemeContext';
+import { SettingsProvider } from './src/utils/SettingsContext';
 
 import PinScreen from './src/screens/PinScreen';
-import HomeScreen from './src/screens/HomeScreen';
-import AddCarScreen from './src/screens/AddCarScreen';
-import CarListScreen from './src/screens/CarListScreen';
-import SoldCarsScreen from './src/screens/SoldCarsScreen';
+import TabNavigator from './src/navigation/TabNavigator';
+import CarDetailScreen from './src/screens/CarDetailScreen';
+import ProfitBreakdownScreen from './src/screens/ProfitBreakdownScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
 
-export default function App() {
-  useEffect(() => initDB(), []);
+function AppNavigator() {
+  const { theme } = useTheme();
+
+  useEffect(() => {
+    initDB();
+  }, []);
 
   return (
     <NavigationContainer>
-      <Stack.Navigator>
-        <Stack.Screen name="PIN" component={PinScreen} />
-        <Stack.Screen name="Home" component={HomeScreen} />
-        <Stack.Screen name="AddCar" component={AddCarScreen} />
-        <Stack.Screen name="Cars" component={CarListScreen} />
-        <Stack.Screen name="SoldCars" component={SoldCarsScreen} />
+      <Stack.Navigator
+        screenOptions={{
+          headerStyle: {
+            backgroundColor: theme.secondaryBg,
+          },
+          headerTintColor: theme.textPrimary,
+          headerTitleStyle: {
+            fontWeight: 'bold',
+            fontSize: 18,
+          },
+          headerShadowVisible: false,
+          contentStyle: {
+            backgroundColor: theme.primaryBg,
+          },
+        }}
+      >
+        <Stack.Screen
+          name="PIN"
+          component={PinScreen}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="MainTabs"
+          component={TabNavigator}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="CarDetail"
+          component={CarDetailScreen}
+          options={{ title: 'Car Details' }}
+        />
+        <Stack.Screen
+          name="ProfitBreakdown"
+          component={ProfitBreakdownScreen}
+          options={{ title: 'Profit Breakdown' }}
+        />
+        <Stack.Screen
+          name="Settings"
+          component={SettingsScreen}
+          options={{ title: 'Settings' }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <SettingsProvider>
+        <AppNavigator />
+      </SettingsProvider>
+    </ThemeProvider>
   );
 }

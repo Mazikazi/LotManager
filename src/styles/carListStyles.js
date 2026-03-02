@@ -1,0 +1,285 @@
+import { StyleSheet } from 'react-native';
+import { createShadow } from '../utils/spacing';
+
+/**
+ * Styles specific to CarListScreen.
+ * Factory function accepting theme for dynamic theme support.
+ */
+export const createCarListStyles = (theme) => StyleSheet.create({
+    // ── Total Value Card ──────────────────────────────────────────────────
+    totalCard: {
+        backgroundColor: theme.primaryAccent,
+        margin: 16,
+        padding: 20,
+        borderRadius: 20,
+        flexDirection: 'row',
+        alignItems: 'center',
+        ...createShadow(theme, 'medium'),
+    },
+    totalCardIcon: {
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 16,
+    },
+    totalCardIconText: {
+        fontSize: 30,
+    },
+    totalCardContent: {
+        flex: 1,
+    },
+    totalLabel: {
+        color: '#FFFFFF',
+        fontSize: 14,
+        marginBottom: 6,
+        opacity: 0.9,
+    },
+    totalValue: {
+        color: '#FFFFFF',
+        fontSize: 28,
+        fontWeight: 'bold',
+        marginBottom: 4,
+    },
+    totalCount: {
+        color: '#FFFFFF',
+        fontSize: 13,
+        opacity: 0.8,
+    },
+
+    // ── Full Card Price & Actions ─────────────────────────────────────────
+    carPrice: {
+        fontSize: 24,
+        fontWeight: 'bold',
+        color: theme.primaryAccent,
+    },
+    actionButtons: {
+        flexDirection: 'row',
+        gap: 10,
+        marginTop: 4,
+    },
+    exchangeButton: {
+        flex: 1,
+        backgroundColor: theme.primaryAccent,
+        paddingVertical: 14,
+        paddingHorizontal: 16,
+        borderRadius: 12,
+        alignItems: 'center',
+    },
+    exchangeButtonText: {
+        color: '#FFFFFF',
+        fontSize: 15,
+        fontWeight: 'bold',
+    },
+    sellButton: {
+        flex: 1,
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        borderColor: theme.sellButton,
+        paddingVertical: 14,
+        paddingHorizontal: 16,
+        borderRadius: 12,
+        alignItems: 'center',
+    },
+    sellButtonText: {
+        color: theme.sellButton,
+        fontSize: 15,
+        fontWeight: 'bold',
+    },
+
+    // ── Compact Card Extras ───────────────────────────────────────────────
+    carInfoCompact: {
+        fontSize: 12,
+        color: theme.textSecondary,
+        marginBottom: 6,
+    },
+    carPriceCompact: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: theme.primaryAccent,
+    },
+    actionButtonsCompact: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 8,
+    },
+    exchangeButtonCompact: {
+        backgroundColor: theme.primaryAccent,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    exchangeButtonTextCompact: {
+        fontSize: 16,
+    },
+    sellButtonCompact: {
+        flex: 1,
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        borderColor: theme.sellButton,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        alignItems: 'center',
+    },
+    sellButtonTextCompact: {
+        color: theme.sellButton,
+        fontSize: 13,
+        fontWeight: 'bold',
+    },
+
+    // ── Grid Card Extras ──────────────────────────────────────────────────
+    actionButtonsGrid: {
+        flexDirection: 'row',
+        gap: 6,
+        marginTop: 8,
+    },
+    exchangeButtonGrid: {
+        backgroundColor: theme.primaryAccent,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        borderRadius: 8,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    exchangeButtonTextGrid: {
+        fontSize: 14,
+    },
+    sellButtonGrid: {
+        flex: 1,
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        borderColor: theme.sellButton,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        alignItems: 'center',
+    },
+    sellButtonTextGrid: {
+        color: theme.sellButton,
+        fontSize: 12,
+        fontWeight: 'bold',
+    },
+
+    // ── Sell Modal ────────────────────────────────────────────────────────
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: theme.overlay,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    modalContent: {
+        backgroundColor: theme.cardBg,
+        borderRadius: 25,
+        padding: 26,
+        width: '100%',
+        maxWidth: 400,
+        maxHeight: '80%',
+        ...createShadow(theme, 'large'),
+    },
+
+    // ── Exchange Modal ────────────────────────────────────────────────────
+    exchangeModalContent: {
+        maxHeight: '90%',
+    },
+    exchangeImage: {
+        width: '100%',
+        height: 140,
+        borderRadius: 15,
+        marginBottom: 12,
+    },
+    photoButtonsSmall: {
+        flexDirection: 'row',
+        gap: 10,
+        marginBottom: 16,
+    },
+    photoButtonSmall: {
+        flex: 1,
+        backgroundColor: theme.primaryAccent,
+        padding: 12,
+        borderRadius: 10,
+        alignItems: 'center',
+    },
+    photoButtonSmallText: {
+        fontSize: 24,
+    },
+    exchangeForm: {
+        gap: 12,
+        marginBottom: 20,
+    },
+    exchangeInput: {
+        backgroundColor: theme.primaryBg,
+        padding: 14,
+        borderRadius: 12,
+        fontSize: 16,
+        color: theme.textPrimary,
+    },
+    exchangeValueSection: {
+        marginBottom: 20,
+    },
+    exchangeValueLabel: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: theme.primaryAccent,
+        marginBottom: 4,
+    },
+    exchangeValueHint: {
+        fontSize: 12,
+        color: theme.textSecondary,
+        marginBottom: 10,
+        lineHeight: 17,
+    },
+    oldCarCard: {
+        backgroundColor: theme.primaryBg,
+        padding: 14,
+        borderRadius: 12,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: theme.primaryAccent,
+        borderStyle: 'dashed',
+    },
+    oldCarLabel: {
+        fontSize: 11,
+        color: theme.textSecondary,
+        marginBottom: 6,
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+    },
+    oldCarName: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: theme.textPrimary,
+        marginBottom: 6,
+    },
+    oldCarPriceRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    oldCarPrice: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: theme.primaryAccent,
+    },
+    newCarLabel: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: theme.textPrimary,
+        marginBottom: 12,
+    },
+    exchangePriceLabel: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: theme.primaryAccent,
+        marginBottom: 6,
+    },
+    exchangePriceInput: {
+        borderColor: theme.primaryAccent,
+        borderWidth: 2,
+    },
+});

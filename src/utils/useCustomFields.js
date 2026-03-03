@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { safeJsonParse } from './validation';
-import logger from './logger';
 
 const DEFAULT_FIELDS = [
   { id: 'plate_number', label: 'Plate Number', enabled: true, required: false },
@@ -25,7 +24,6 @@ export const useCustomFields = () => {
         if (Array.isArray(parsed)) {
           setFields(parsed);
         } else {
-          logger.warn('Invalid field_settings data, using defaults');
         }
       }
 
@@ -35,11 +33,9 @@ export const useCustomFields = () => {
         if (Array.isArray(parsed)) {
           setCustomFields(parsed);
         } else {
-          logger.warn('Invalid custom_fields data, using defaults');
         }
       }
     } catch (error) {
-      logger.error('Error loading fields:', error);
     } finally {
       setLoading(false);
     }

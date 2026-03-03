@@ -5,7 +5,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../utils/ThemeContext';
 import { createShadow, spacing, radius } from '../utils/spacing';
 import { safeJsonParse, sanitizeFieldName } from '../utils/validation';
-import logger from '../utils/logger';
 import GradientBackground from '../components/GradientBackground';
 
 const DEFAULT_FIELDS = [
@@ -38,7 +37,6 @@ export default function SettingsScreen({ navigation }) {
         if (Array.isArray(parsed)) {
           setCustomFields(parsed);
         } else {
-          logger.warn('Invalid custom_fields data, ignoring');
         }
       }
 
@@ -48,11 +46,9 @@ export default function SettingsScreen({ navigation }) {
         if (Array.isArray(parsed)) {
           setFields(parsed);
         } else {
-          logger.warn('Invalid field_settings data, ignoring');
         }
       }
     } catch (error) {
-      logger.error('Error loading settings:', error);
     }
   };
 
@@ -62,7 +58,6 @@ export default function SettingsScreen({ navigation }) {
       await AsyncStorage.setItem('custom_fields', JSON.stringify(customFields));
       Alert.alert('Success', 'Settings saved successfully!');
     } catch (error) {
-      logger.error('Error saving settings:', error);
       Alert.alert('Error', 'Failed to save settings. Please try again.');
     }
   };

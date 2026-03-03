@@ -11,7 +11,6 @@ import EmptyState from '../components/EmptyState';
 import { createSharedStyles } from '../styles/sharedStyles';
 import { createCarListStyles } from '../styles/carListStyles';
 import { sanitizeString, validateYear, validatePrice } from '../utils/validation';
-import logger from '../utils/logger';
 import GradientBackground from '../components/GradientBackground';
 
 export default function CarListScreen({ navigation }) {
@@ -51,7 +50,6 @@ export default function CarListScreen({ navigation }) {
       );
       setTotalValue(totalResult?.total || 0);
     } catch (error) {
-      logger.error('Error loading cars:', error);
     }
   };
 
@@ -137,7 +135,6 @@ export default function CarListScreen({ navigation }) {
       setModalVisible(false);
       loadCars();
     } catch (error) {
-      logger.error('Failed to sell car:', error);
       Alert.alert('Error', 'Failed to sell car. Please try again.');
     }
   };
@@ -190,7 +187,6 @@ export default function CarListScreen({ navigation }) {
       setExchangeModalVisible(false);
       loadCars();
     } catch (error) {
-      logger.error('Failed to exchange car:', error);
       Alert.alert('Error', 'Failed to exchange car. Please try again.');
     }
   };

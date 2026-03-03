@@ -10,7 +10,6 @@ import EmptyState from '../components/EmptyState';
 import { createSharedStyles } from '../styles/sharedStyles';
 import { createSoldCarsStyles } from '../styles/soldCarsStyles';
 import { validatePrice } from '../utils/validation';
-import logger from '../utils/logger';
 import GradientBackground from '../components/GradientBackground';
 
 export default function SoldCarsScreen({ navigation }) {
@@ -42,7 +41,6 @@ export default function SoldCarsScreen({ navigation }) {
       setTotalRevenue(totals?.revenue || 0);
       setTotalProfit(totals?.profit || 0);
     } catch (error) {
-      logger.error('Error loading sold cars:', error);
     }
   };
 
@@ -84,7 +82,6 @@ export default function SoldCarsScreen({ navigation }) {
       setEditModalVisible(false);
       loadSoldCars();
     } catch (error) {
-      logger.error('Failed to update price:', error);
       Alert.alert('Error', 'Failed to update price. Please try again.');
     }
   };
@@ -108,7 +105,6 @@ export default function SoldCarsScreen({ navigation }) {
               setActionMenuVisible(false);
               loadSoldCars();
             } catch (error) {
-              logger.error('Failed to move car back to stock:', error);
               Alert.alert('Error', 'Failed to move car. Please try again.');
             }
           }
@@ -133,7 +129,6 @@ export default function SoldCarsScreen({ navigation }) {
               setActionMenuVisible(false);
               loadSoldCars();
             } catch (error) {
-              logger.error('Failed to delete car:', error);
               Alert.alert('Error', 'Failed to delete car. Please try again.');
             }
           }

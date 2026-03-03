@@ -6,7 +6,6 @@ import { db } from '../db/database';
 import { useTheme } from '../utils/ThemeContext';
 import { formatNumber } from '../utils/helpers';
 import { createShadow, spacing, radius } from '../utils/spacing';
-import logger from '../utils/logger';
 import GradientBackground from '../components/GradientBackground';
 
 export default function HomeScreen({ navigation }) {
@@ -56,7 +55,6 @@ export default function HomeScreen({ navigation }) {
         exchangeImpact: exImpact,
       });
     } catch (error) {
-      logger.error('Error loading stats:', error);
     }
   }, []);
 

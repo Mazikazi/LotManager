@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { safeJsonParse } from './validation';
-import logger from './logger';
 
 const SETTINGS_KEY = '@car_inventory_settings';
 
@@ -47,11 +46,9 @@ export const SettingsProvider = ({ children }) => {
             }
             setSettings({ ...defaultSettings, ...sanitised });
           } else {
-            logger.warn('Invalid settings data, using defaults');
           }
         }
       } catch (error) {
-        logger.error('Error loading settings:', error);
       } finally {
         setIsLoading(false);
       }
@@ -65,7 +62,6 @@ export const SettingsProvider = ({ children }) => {
       await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
       setSettings(updated);
     } catch (error) {
-      logger.error('Error saving settings:', error);
     }
   }, [settings]);
 
@@ -74,7 +70,6 @@ export const SettingsProvider = ({ children }) => {
       await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(defaultSettings));
       setSettings(defaultSettings);
     } catch (error) {
-      logger.error('Error resetting settings:', error);
     }
   }, []);
 

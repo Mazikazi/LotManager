@@ -7,7 +7,6 @@ import { useTheme } from '../utils/ThemeContext';
 import { useCustomFields } from '../utils/useCustomFields';
 import { createShadow, spacing, radius } from '../utils/spacing';
 import { sanitizeString, validateYear, validatePrice } from '../utils/validation';
-import logger from '../utils/logger';
 import GradientBackground from '../components/GradientBackground';
 
 
@@ -115,7 +114,6 @@ export default function CarDetailScreen({ route, navigation }) {
       if (onRefresh) onRefresh();
       navigation.goBack();
     } catch (error) {
-      logger.error('Failed to update car:', error);
       Alert.alert('Error', 'Failed to update car. Please try again.');
     }
   };
@@ -137,7 +135,6 @@ export default function CarDetailScreen({ route, navigation }) {
               if (onRefresh) onRefresh();
               navigation.goBack();
             } catch (error) {
-              logger.error('Failed to delete car:', error);
               Alert.alert('Error', 'Failed to delete car. Please try again.');
             }
           }

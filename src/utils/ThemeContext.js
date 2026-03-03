@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getTheme, lightTheme, darkTheme } from './theme';
-import logger from './logger';
 
 const THEME_KEY = '@car_inventory_theme';
 
@@ -34,7 +33,6 @@ export const ThemeProvider = ({ children }) => {
           setThemeModeState(savedMode);
         }
       } catch (error) {
-        logger.error('Error loading theme:', error);
       } finally {
         setIsLoading(false);
       }
@@ -47,7 +45,6 @@ export const ThemeProvider = ({ children }) => {
       await AsyncStorage.setItem(THEME_KEY, mode);
       setThemeModeState(mode);
     } catch (error) {
-      logger.error('Error saving theme:', error);
     }
   };
 

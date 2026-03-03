@@ -1,9 +1,10 @@
 {
   "expo": {
     "name": "LotManager",
-    "slug": "car-inventory",
-    "version": "1.8.0",
+    "slug": "lotmanager",
+    "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "lotmanager",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
@@ -12,37 +13,29 @@
       "backgroundColor": "#121212"
     },
     "android": {
-      "package": "com.mazin.carinventory",
+      "package": "com.purelyn.lotmanager",
       "versionCode": 1,
+      "permissions": [
+        "CAMERA"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#121212"
-      },
-      "permissions": [
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE",
-        "READ_MEDIA_IMAGES"
-      ],
-      "blockedPermissions": [
-        "android.permission.DETECT_SCREEN_CAPTURE"
-      ]
-    },
-    "owner": "mazin_kazi",
-    "extra": {
-      "eas": {
-        "projectId": "b8843fb5-419a-4919-90a8-2d053e0a6d78"
       }
     },
     "plugins": [
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Car Inventory to access your photos.",
-          "cameraPermission": "Allow Car Inventory to access your camera."
+          "photosPermission": "Allow LotManager to access your photos to attach vehicle images.",
+          "cameraPermission": "Allow LotManager to use your camera to capture vehicle photos."
         }
-      ],
-      "expo-secure-store"
-    ]
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b8843fb5-419a-4919-90a8-2d053e0a6d78"
+      }
+    }
   }
 }

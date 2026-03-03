@@ -5,7 +5,6 @@ import { db, getDaysInStock } from '../db/database';
 import { useTheme } from '../utils/ThemeContext';
 import { formatNumber } from '../utils/helpers';
 import { createShadow } from '../utils/spacing';
-import logger from '../utils/logger';
 import GradientBackground from '../components/GradientBackground';
 
 export default function ProfitBreakdownScreen({ navigation }) {
@@ -154,7 +153,6 @@ export default function ProfitBreakdownScreen({ navigation }) {
         monthlyData,
       });
     } catch (error) {
-      logger.error('Error loading profit data:', error);
     }
   };
 

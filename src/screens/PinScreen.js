@@ -4,7 +4,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useTheme } from '../utils/ThemeContext';
 import { spacing, radius, createShadow } from '../utils/spacing';
-import logger from '../utils/logger';
 
 export default function PinScreen({ navigation }) {
   const { theme } = useTheme();
@@ -66,7 +65,6 @@ export default function PinScreen({ navigation }) {
         setIsAuthenticating(false);
       }
     } catch (error) {
-      logger.error('Authentication error:', error);
       Alert.alert('Error', 'Authentication failed. Please try again.');
       setIsAuthenticating(false);
     }

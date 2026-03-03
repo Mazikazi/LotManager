@@ -3,7 +3,6 @@ import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../utils/ThemeContext';
-import logger from '../utils/logger';
 
 /**
  * Custom hook for layout mode with AsyncStorage persistence.
@@ -16,7 +15,7 @@ export function useLayoutMode(storageKey, defaultMode = 'full') {
       .then((saved) => {
         if (saved) setLayoutMode(saved);
       })
-      .catch((err) => logger.error('Error loading layout preference:', err));
+      .catch(() => { });
   }, [storageKey]);
 
   const changeLayout = async (mode) => {
@@ -24,7 +23,6 @@ export function useLayoutMode(storageKey, defaultMode = 'full') {
     try {
       await AsyncStorage.setItem(storageKey, mode);
     } catch (error) {
-      logger.error('Error saving layout preference:', error);
     }
   };
 

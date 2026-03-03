@@ -1,5 +1,4 @@
 import * as SQLite from 'expo-sqlite';
-import logger from '../utils/logger';
 
 export const db = SQLite.openDatabaseSync('cars.db');
 
@@ -51,9 +50,7 @@ export const initDB = () => {
       // Column already exists, ignore
     }
 
-    logger.log('Database initialized successfully');
   } catch (error) {
-    logger.error('Database initialization error:', error);
   }
 };
 
@@ -80,7 +77,6 @@ export const saveCustomFieldValue = (carId, fieldId, value) => {
       );
     }
   } catch (error) {
-    logger.error('Error saving custom field:', error);
   }
 };
 
@@ -100,7 +96,6 @@ export const getCustomFieldValues = (carId) => {
 
     return result;
   } catch (error) {
-    logger.error('Error getting custom fields:', error);
     return {};
   }
 };
@@ -110,7 +105,6 @@ export const deleteCustomFields = (carId) => {
   try {
     db.runSync(`DELETE FROM car_custom_fields WHERE car_id = ?`, [carId]);
   } catch (error) {
-    logger.error('Error deleting custom fields:', error);
   }
 };
 

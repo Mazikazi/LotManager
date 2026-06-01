@@ -5,8 +5,12 @@
 [![SQLite](https://img.shields.io/badge/SQLite-Offline_First-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org)
 [![Security](https://img.shields.io/badge/Security-Biometrics_%26_PIN-success?style=flat-square&logo=faceid&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/Platform-Android-green?style=flat-square&logo=android&logoColor=white)]()
+[![Google Play](https://img.shields.io/badge/Google_Play-Beta_Testing-00c6ff?style=flat-square&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.purelyn.lotmanager)
 
 LotManager is a **premium, fully offline-first** React Native mobile application built on Expo to manage car dealership inventory, lot transactions, and financial analytics. Designed with a gorgeous glassmorphic UI, responsive layouts, and highly customizable schemas, it enables car dealers to operate completely on-device without any cloud dependency, REST/GraphQL APIs, or network requests.
+
+> [!NOTE]
+> **Google Play Store Status:** The application is currently in the active **Testing Phase** as **LotManager: Car Inventory** (Package Name: `com.purelyn.lotmanager`).
 
 ---
 

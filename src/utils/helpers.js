@@ -17,3 +17,16 @@ export const formatNumber = (num) => {
         return num.toString();
     }
 };
+
+
+/**
+ * Colours for the "days in stock" chip. Cars that sit longer get warmer colours,
+ * so slow stock stands out in the list.
+ *   0 to 30 days: green, 31 to 60 days: gold, over 60 days: red.
+ * Returns the chip background and the text colour that is readable on it.
+ */
+export const getStockAge = (days, theme) => {
+    if (days > 60) return { bg: theme.lossFill, fg: '#FFFFFF' };
+    if (days > 30) return { bg: theme.primaryAccent, fg: theme.onAccent };
+    return { bg: theme.profitFill, fg: '#FFFFFF' };
+};

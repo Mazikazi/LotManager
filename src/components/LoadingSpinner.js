@@ -33,7 +33,7 @@ export default function LoadingSpinner({
 
   return (
     <View style={[styles.container, fullScreen && styles.fullScreen, style]}>
-      <ActivityIndicator size={size} color={theme.primaryAccent} />
+      <ActivityIndicator size={size} color={theme.accentText} />
       {message && <Text style={styles.message}>{message}</Text>}
     </View>
   );

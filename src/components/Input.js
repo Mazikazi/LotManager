@@ -46,7 +46,7 @@ export default function Input({
       color: theme.textSecondary,
     },
     required: {
-      color: theme.dangerButton,
+      color: theme.loss,
       marginLeft: 2,
     },
     inputContainer: {
@@ -83,7 +83,7 @@ export default function Input({
     },
     errorText: {
       fontSize: 12,
-      color: theme.dangerButton,
+      color: theme.loss,
       marginTop: 6,
     },
     charCount: {
@@ -134,6 +134,7 @@ export default function Input({
           numberOfLines={numberOfLines}
           editable={editable}
           maxLength={maxLength}
+          accessibilityLabel={label}
           {...props}
         />
 
@@ -141,6 +142,8 @@ export default function Input({
           <TouchableOpacity
             style={styles.icon}
             onPress={() => setShowPassword(!showPassword)}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
           >
             <MaterialCommunityIcons
               name={showPassword ? 'eye-off' : 'eye'}

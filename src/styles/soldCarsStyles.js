@@ -33,14 +33,14 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
         fontSize: 24,
     },
     summaryLabel: {
-        color: '#FFFFFF',
+        color: theme.onAccent,
         fontSize: 13,
         marginBottom: 8,
         fontWeight: '600',
         opacity: 0.9,
     },
     summaryValue: {
-        color: '#FFFFFF',
+        color: theme.onAccent,
         fontSize: 22,
         fontWeight: 'bold',
     },
@@ -66,7 +66,7 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
         marginBottom: 4,
     },
     statLabel: {
-        fontSize: 11,
+        fontSize: 12,
         color: theme.textSecondary,
         textAlign: 'center',
     },
@@ -97,7 +97,7 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
     soldPrice: {
         fontSize: 16,
         fontWeight: '700',
-        color: theme.primaryAccent,
+        color: theme.accentText,
     },
     priceArrow: {
         paddingHorizontal: 10,
@@ -139,7 +139,7 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
     compactSoldPrice: {
         fontSize: 13,
         fontWeight: '600',
-        color: theme.primaryAccent,
+        color: theme.accentText,
     },
     profitBadgeCompact: {
         flexDirection: 'row',
@@ -169,7 +169,7 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
     },
     profitTextGrid: {
         color: '#FFFFFF',
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 'bold',
     },
 
@@ -187,8 +187,8 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
         borderRadius: 8,
     },
     exchangeTagText: {
-        color: '#FFFFFF',
-        fontSize: 11,
+        color: theme.onAccent,
+        fontSize: 12,
         fontWeight: 'bold',
     },
     exchangeInfoBadge: {
@@ -203,7 +203,7 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
         marginTop: 4,
     },
     exchangeInfoText: {
-        color: '#FFFFFF',
+        color: theme.onAccent,
         fontSize: 13,
         fontWeight: '600',
     },
@@ -219,8 +219,8 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
         marginTop: 4,
     },
     exchangeTagTextCompact: {
-        color: '#FFFFFF',
-        fontSize: 11,
+        color: theme.onAccent,
+        fontSize: 12,
         fontWeight: 'bold',
     },
     exchangeTagGrid: {
@@ -235,8 +235,8 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
         marginTop: 8,
     },
     exchangeTagTextGrid: {
-        color: '#FFFFFF',
-        fontSize: 10,
+        color: theme.onAccent,
+        fontSize: 12,
         fontWeight: 'bold',
     },
 
@@ -284,7 +284,7 @@ export const createSoldCarsStyles = (theme) => StyleSheet.create({
         color: theme.textPrimary,
     },
     actionMenuTextDanger: {
-        color: theme.dangerButton,
+        color: theme.loss,
     },
     actionMenuCancel: {
         backgroundColor: theme.primaryBg,

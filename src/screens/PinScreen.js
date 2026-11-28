@@ -74,7 +74,7 @@ export default function PinScreen({ navigation }) {
     <View style={styles.container}>
       <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
         <View style={styles.iconContainer}>
-          <MaterialCommunityIcons name="lock" size={60} color={theme.primaryAccent} />
+          <MaterialCommunityIcons name="lock" size={60} color={theme.accentText} />
         </View>
 
         <Text style={styles.title}>Car Inventory</Text>
@@ -88,7 +88,7 @@ export default function PinScreen({ navigation }) {
           <MaterialCommunityIcons
             name={isAuthenticating ? 'loading' : 'lock-open'}
             size={24}
-            color="#FFFFFF"
+            color={theme.onAccent}
           />
           <Text style={styles.unlockButtonText}>
             {isAuthenticating ? 'Authenticating...' : 'Unlock with Biometrics'}
@@ -149,7 +149,7 @@ const createStyles = (theme) =>
       ...createShadow(theme, 'medium'),
     },
     unlockButtonText: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 18,
       fontWeight: 'bold',
     },

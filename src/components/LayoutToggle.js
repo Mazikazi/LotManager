@@ -56,6 +56,7 @@ export default function LayoutToggle({ layoutMode, onChangeLayout }) {
     layoutButton: {
       flex: 1,
       flexDirection: 'row',
+      minHeight: 44,
       paddingVertical: 10,
       paddingHorizontal: 14,
       borderRadius: 10,
@@ -72,7 +73,7 @@ export default function LayoutToggle({ layoutMode, onChangeLayout }) {
       fontWeight: '600',
     },
     layoutButtonTextActive: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
     },
   });
 
@@ -85,11 +86,14 @@ export default function LayoutToggle({ layoutMode, onChangeLayout }) {
             key={key}
             style={[styles.layoutButton, isActive && styles.layoutButtonActive]}
             onPress={() => onChangeLayout(key)}
+            accessibilityRole="button"
+            accessibilityLabel={`${label} layout`}
+            accessibilityState={{ selected: isActive }}
           >
             <MaterialCommunityIcons
               name={icon}
               size={16}
-              color={isActive ? '#FFFFFF' : theme.textSecondary}
+              color={isActive ? theme.onAccent : theme.textSecondary}
             />
             <Text style={[styles.layoutButtonText, isActive && styles.layoutButtonTextActive]}>
               {label}

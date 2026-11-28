@@ -238,7 +238,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
           <View style={styles.exchangeImpactCard}>
             <View style={styles.exchangeImpactRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <MaterialCommunityIcons name="swap-horizontal" size={20} color={theme.primaryAccent} />
+                <MaterialCommunityIcons name="swap-horizontal" size={20} color={theme.accentText} />
                 <Text style={styles.exchangeImpactLabel}>Exchange Impact</Text>
               </View>
               <Text style={[
@@ -255,7 +255,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
         <View style={styles.statsGrid}>
           <View style={styles.statCard}>
             <View style={styles.statIconWrap}>
-              <MaterialCommunityIcons name="cash" size={20} color={theme.primaryAccent} />
+              <MaterialCommunityIcons name="cash" size={20} color={theme.accentText} />
             </View>
             <Text style={styles.statCardValue}>₹{formatNumber(analytics.avgProfit)}</Text>
             <Text style={styles.statCardLabel}>Avg. Profit / Car</Text>
@@ -263,7 +263,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
 
           <View style={styles.statCard}>
             <View style={styles.statIconWrap}>
-              <MaterialCommunityIcons name="clock-fast" size={20} color={theme.primaryAccent} />
+              <MaterialCommunityIcons name="clock-fast" size={20} color={theme.accentText} />
             </View>
             <Text style={styles.statCardValue}>{analytics.avgTimeToSell} days</Text>
             <Text style={styles.statCardLabel}>Avg. Time to Sell</Text>
@@ -271,7 +271,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
 
           <View style={styles.statCard}>
             <View style={styles.statIconWrap}>
-              <MaterialCommunityIcons name="car" size={20} color={theme.primaryAccent} />
+              <MaterialCommunityIcons name="car" size={20} color={theme.accentText} />
             </View>
             <Text style={styles.statCardValue}>{soldCars.length}</Text>
             <Text style={styles.statCardLabel}>Cars Sold</Text>
@@ -372,7 +372,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
               <Text style={styles.carYear}>{item.year}</Text>
             )}
           </View>
-          <View style={[styles.marginBadge, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
+          <View style={[styles.marginBadge, { backgroundColor: isProfit ? theme.profitFill : theme.lossFill }]}>
             <Text style={styles.marginText}>{isProfit ? '+' : ''}{margin.toFixed(1)}%</Text>
           </View>
         </View>
@@ -390,7 +390,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
         </View>
 
         <View style={styles.carCardFooter}>
-          <View style={[styles.profitBadge, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
+          <View style={[styles.profitBadge, { backgroundColor: isProfit ? theme.profitFill : theme.lossFill }]}>
             <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={13} color={theme.textPrimary} />
             <Text style={styles.profitBadgeText}>
               {isProfit ? '+' : ''}₹{profit.toLocaleString()}
@@ -467,7 +467,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
                   <Text style={styles.monthFooterValue}>₹{formatNumber(month.cost)}</Text>
                 </View>
                 <View style={[styles.monthProfitBadge, {
-                  backgroundColor: isMonthProfit ? theme.profit : theme.loss
+                  backgroundColor: isMonthProfit ? theme.profitFill : theme.lossFill
                 }]}>
                   <MaterialCommunityIcons
                     name={isMonthProfit ? 'trending-up' : 'trending-down'}
@@ -519,7 +519,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
 
         {hasValues && (
           <View style={[styles.profitCard, {
-            backgroundColor: totalExchangeGain >= 0 ? theme.profit : theme.loss,
+            backgroundColor: totalExchangeGain >= 0 ? theme.profitFill : theme.lossFill,
             marginBottom: 16,
           }]}>
             <View style={styles.profitCardRow}>
@@ -556,7 +556,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
                   {item.year && <Text style={styles.exchangeCarYear}>{item.year}</Text>}
                 </View>
                 {hasExchangeValue && (
-                  <View style={[styles.marginBadge, { backgroundColor: isGain ? theme.profit : theme.loss }]}>
+                  <View style={[styles.marginBadge, { backgroundColor: isGain ? theme.profitFill : theme.lossFill }]}>
                     <Text style={styles.marginText}>
                       {isGain ? '+' : ''}₹{exchangeDiff.toLocaleString()}
                     </Text>
@@ -584,7 +584,7 @@ export default function ProfitBreakdownScreen({ navigation }) {
 
               <View style={styles.carCardFooter}>
                 {hasExchangeValue && (
-                  <View style={[styles.profitBadge, { backgroundColor: isGain ? theme.profit : theme.loss }]}>
+                  <View style={[styles.profitBadge, { backgroundColor: isGain ? theme.profitFill : theme.lossFill }]}>
                     <MaterialCommunityIcons name={isGain ? 'trending-up' : 'trending-down'} size={13} color={theme.textPrimary} />
                     <Text style={styles.profitBadgeText}>
                       {isGain ? 'Gain' : 'Loss'}: {isGain ? '+' : ''}₹{exchangeDiff.toLocaleString()}
@@ -743,7 +743,7 @@ const createStyles = (theme) => StyleSheet.create({
     alignItems: 'center',
   },
   roiLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#FFFFFF',
     opacity: 0.8,
     marginBottom: 2,
@@ -786,7 +786,7 @@ const createStyles = (theme) => StyleSheet.create({
     marginBottom: 4,
   },
   statCardLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: theme.textSecondary,
     textAlign: 'center',
   },
@@ -822,14 +822,14 @@ const createStyles = (theme) => StyleSheet.create({
   },
   winLossBarBg: {
     height: 8,
-    backgroundColor: theme.loss,
+    backgroundColor: theme.lossFill,
     borderRadius: 4,
     overflow: 'hidden',
     marginBottom: 8,
   },
   winLossBarFill: {
     height: '100%',
-    backgroundColor: theme.profit,
+    backgroundColor: theme.profitFill,
     borderRadius: 4,
   },
   winLossPercent: {
@@ -860,7 +860,7 @@ const createStyles = (theme) => StyleSheet.create({
     flex: 1,
   },
   dealLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: theme.textSecondary,
     marginBottom: 2,
   },
@@ -927,7 +927,7 @@ const createStyles = (theme) => StyleSheet.create({
     alignItems: 'center',
   },
   carPriceLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: theme.textSecondary,
     marginBottom: 3,
   },
@@ -939,7 +939,7 @@ const createStyles = (theme) => StyleSheet.create({
   carSoldPrice: {
     fontSize: 15,
     fontWeight: '600',
-    color: theme.primaryAccent,
+    color: theme.accentText,
   },
   carCardFooter: {
     flexDirection: 'row',
@@ -1020,7 +1020,7 @@ const createStyles = (theme) => StyleSheet.create({
   },
   monthFooterItem: {},
   monthFooterLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: theme.textSecondary,
   },
   monthFooterValue: {

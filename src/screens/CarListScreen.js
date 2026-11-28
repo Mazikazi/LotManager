@@ -9,6 +9,7 @@ import { useCustomFields } from '../utils/useCustomFields';
 import LayoutToggle, { useLayoutMode } from '../components/LayoutToggle';
 import EmptyState from '../components/EmptyState';
 import { createSharedStyles } from '../styles/sharedStyles';
+import { getStockAge } from '../utils/helpers';
 import { createCarListStyles } from '../styles/carListStyles';
 import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
@@ -256,7 +257,42 @@ export default function CarListScreen({ navigation }) {
     }
   };
 
-  const exchangeErrorStyle = { color: theme.dangerButton, fontSize: 13, marginBottom: 8 };
+  const carName = (c) => c.plate_number || c.model_name || 'Unknown car';
+
+  // One sentence a screen reader can read for a whole car card
+  const describeCar = (c) =>
+    [
+      carName(c),
+      c.plate_number && c.model_name ? c.model_name : null,
+      c.year ? String(c.year) : null,
+      `₹${(c.purchase_price || 0).toLocaleString()}`,
+      `${getDaysInStock(c.created_at, null)} days in stock`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+  // Days in stock, coloured by age: green up to 30 days, gold up to 60, red after that
+  const renderAgeChip = (item, compact = false) => {
+    if (!item.created_at) return null;
+    const days = getDaysInStock(item.created_at, null);
+    const age = getStockAge(days, theme);
+    return (
+      <View
+        style={[
+          styles.metaBadge,
+          { backgroundColor: age.bg, alignSelf: 'flex-start' },
+          compact && { paddingHorizontal: 8, paddingVertical: 4 },
+        ]}
+      >
+        <MaterialCommunityIcons name="clock-outline" size={compact ? 12 : 14} color={age.fg} />
+        <Text style={[styles.metaBadgeText, { color: age.fg, fontWeight: 'bold', fontSize: compact ? 12 : 14 }]}>
+          {compact ? `${days} days` : `${days} days in stock`}
+        </Text>
+      </View>
+    );
+  };
+
+  const exchangeErrorStyle = { color: theme.loss, fontSize: 13, marginBottom: 8 };
 
   const openCarDetail = (car) => {
     navigation.navigate('CarDetail', { car, onRefresh: loadCars });
@@ -267,6 +303,17 @@ export default function CarListScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardFull}
+        accessibilityRole="button"
+        accessibilityLabel={describeCar(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[
+          { name: 'sell', label: 'Sell' },
+          { name: 'exchange', label: 'Exchange' },
+        ]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'sell') openSellModal(item);
+          if (e.nativeEvent.actionName === 'exchange') openExchangeModal(item);
+        }}
         onPress={() => openCarDetail(item)}
         activeOpacity={0.7}
       >
@@ -301,14 +348,7 @@ export default function CarListScreen({ navigation }) {
                 <Text style={styles.metaBadgeText}>{item.ownership}</Text>
               </View>
             )}
-            {item.created_at && (
-              <View style={[styles.metaBadge, { backgroundColor: theme.primaryAccent }]}>
-                <MaterialCommunityIcons name="clock-outline" size={13} color={theme.textPrimary} />
-                <Text style={[styles.metaBadgeText, { color: theme.textPrimary }]}>
-                  {getDaysInStock(item.created_at, null)} days in stock
-                </Text>
-              </View>
-            )}
+            {renderAgeChip(item)}
           </View>
 
           <Text style={styles.carPrice}>
@@ -318,6 +358,8 @@ export default function CarListScreen({ navigation }) {
           <View style={styles.actionButtons}>
             <TouchableOpacity
               style={styles.exchangeButton}
+              accessibilityRole="button"
+              accessibilityLabel={`Exchange ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openExchangeModal(item);
@@ -331,6 +373,8 @@ export default function CarListScreen({ navigation }) {
 
             <TouchableOpacity
               style={styles.sellButton}
+              accessibilityRole="button"
+              accessibilityLabel={`Sell ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openSellModal(item);
@@ -349,6 +393,17 @@ export default function CarListScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardCompact}
+        accessibilityRole="button"
+        accessibilityLabel={describeCar(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[
+          { name: 'sell', label: 'Sell' },
+          { name: 'exchange', label: 'Exchange' },
+        ]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'sell') openSellModal(item);
+          if (e.nativeEvent.actionName === 'exchange') openExchangeModal(item);
+        }}
         onPress={() => openCarDetail(item)}
         activeOpacity={0.7}
       >
@@ -371,6 +426,7 @@ export default function CarListScreen({ navigation }) {
           {item.year && (
             <Text style={styles.carInfoCompact}>Year: {item.year}</Text>
           )}
+          {renderAgeChip(item, true)}
 
           <Text style={styles.carPriceCompact}>
             ₹{item.purchase_price ? item.purchase_price.toLocaleString() : '0'}
@@ -379,6 +435,8 @@ export default function CarListScreen({ navigation }) {
           <View style={styles.actionButtonsCompact}>
             <TouchableOpacity
               style={styles.exchangeButtonCompact}
+              accessibilityRole="button"
+              accessibilityLabel={`Exchange ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openExchangeModal(item);
@@ -389,6 +447,8 @@ export default function CarListScreen({ navigation }) {
 
             <TouchableOpacity
               style={styles.sellButtonCompact}
+              accessibilityRole="button"
+              accessibilityLabel={`Sell ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openSellModal(item);
@@ -407,6 +467,17 @@ export default function CarListScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardGrid}
+        accessibilityRole="button"
+        accessibilityLabel={describeCar(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[
+          { name: 'sell', label: 'Sell' },
+          { name: 'exchange', label: 'Exchange' },
+        ]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'sell') openSellModal(item);
+          if (e.nativeEvent.actionName === 'exchange') openExchangeModal(item);
+        }}
         onPress={() => openCarDetail(item)}
         activeOpacity={0.7}
       >
@@ -423,6 +494,8 @@ export default function CarListScreen({ navigation }) {
             {item.plate_number || item.model_name || 'Unknown Car'}
           </Text>
 
+          {renderAgeChip(item, true)}
+
           <Text style={styles.carPriceGrid}>
             ₹{item.purchase_price ? item.purchase_price.toLocaleString() : '0'}
           </Text>
@@ -430,6 +503,8 @@ export default function CarListScreen({ navigation }) {
           <View style={styles.actionButtonsGrid}>
             <TouchableOpacity
               style={styles.exchangeButtonGrid}
+              accessibilityRole="button"
+              accessibilityLabel={`Exchange ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openExchangeModal(item);
@@ -440,6 +515,8 @@ export default function CarListScreen({ navigation }) {
 
             <TouchableOpacity
               style={styles.sellButtonGrid}
+              accessibilityRole="button"
+              accessibilityLabel={`Sell ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openSellModal(item);
@@ -460,7 +537,7 @@ export default function CarListScreen({ navigation }) {
           {/* Total Value Card */}
           <View style={styles.totalCard}>
             <View style={styles.totalCardIcon}>
-              <MaterialCommunityIcons name="car" size={30} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="car" size={30} color={theme.onAccent} />
             </View>
             <View style={styles.totalCardContent}>
               <Text style={styles.totalLabel}>Total In-Stock Value</Text>
@@ -511,7 +588,7 @@ export default function CarListScreen({ navigation }) {
           >
             <View style={styles.modalOverlay}>
               <View style={styles.modalContent}>
-                <MaterialCommunityIcons name="cash" size={46} color={theme.primaryAccent} style={{ alignSelf: 'center', marginBottom: 16 }} />
+                <MaterialCommunityIcons name="cash" size={46} color={theme.accentText} style={{ alignSelf: 'center', marginBottom: 16 }} />
                 <Text style={styles.modalTitle}>Sell Car</Text>
                 <Text style={styles.modalSubtitle}>
                   {selectedCar?.plate_number || selectedCar?.model_name}
@@ -537,7 +614,7 @@ export default function CarListScreen({ navigation }) {
                 </View>
 
                 {sellError ? (
-                  <Text style={{ color: theme.dangerButton, fontSize: 13, marginBottom: 12 }}>{sellError}</Text>
+                  <Text style={{ color: theme.loss, fontSize: 13, marginBottom: 12 }}>{sellError}</Text>
                 ) : null}
 
                 {validatePrice(soldPrice) != null && (
@@ -587,7 +664,7 @@ export default function CarListScreen({ navigation }) {
                 <View style={[styles.modalContent, styles.exchangeModalContent]}>
                   <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                     <View style={{ alignItems: 'center', marginBottom: 10 }}>
-                      <MaterialCommunityIcons name="swap-horizontal" size={46} color={theme.primaryAccent} style={{ marginBottom: 16 }} />
+                      <MaterialCommunityIcons name="swap-horizontal" size={46} color={theme.accentText} style={{ marginBottom: 16 }} />
                       <Text style={styles.modalTitle}>Exchange Car</Text>
                     </View>
 
@@ -599,7 +676,7 @@ export default function CarListScreen({ navigation }) {
                         {selectedCar?.model_name && selectedCar?.plate_number ? ` — ${selectedCar.model_name}` : ''}
                       </Text>
                       <View style={styles.oldCarPriceRow}>
-                        <MaterialCommunityIcons name="cash" size={16} color={theme.primaryAccent} />
+                        <MaterialCommunityIcons name="cash" size={16} color={theme.accentText} />
                         <Text style={styles.oldCarPrice}>
                           Value: ₹{selectedCar?.purchase_price?.toLocaleString() || '0'}
                         </Text>
@@ -614,11 +691,11 @@ export default function CarListScreen({ navigation }) {
                     )}
 
                     <View style={styles.photoButtonsSmall}>
-                      <TouchableOpacity style={styles.photoButtonSmall} onPress={takeExchangePhoto}>
-                        <MaterialCommunityIcons name="camera" size={24} color={theme.textPrimary} />
+                      <TouchableOpacity style={styles.photoButtonSmall} onPress={takeExchangePhoto} accessibilityRole="button" accessibilityLabel="Take a photo with the camera">
+                        <MaterialCommunityIcons name="camera" size={24} color={theme.onAccent} />
                       </TouchableOpacity>
-                      <TouchableOpacity style={styles.photoButtonSmall} onPress={pickExchangeImage}>
-                        <MaterialCommunityIcons name="image-multiple" size={24} color={theme.textPrimary} />
+                      <TouchableOpacity style={styles.photoButtonSmall} onPress={pickExchangeImage} accessibilityRole="button" accessibilityLabel="Choose a photo from the gallery">
+                        <MaterialCommunityIcons name="image-multiple" size={24} color={theme.onAccent} />
                       </TouchableOpacity>
                     </View>
 
@@ -679,10 +756,14 @@ export default function CarListScreen({ navigation }) {
                                 {['1st', '2nd', '3rd', '4+'].map((option) => (
                                   <TouchableOpacity
                                     key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: exchangeOwnership === option }}
+                            accessibilityLabel={`Owner: ${option}`}
                                     style={[{
                                       flex: 1,
                                       backgroundColor: exchangeOwnership === option ? theme.primaryAccent : theme.primaryBg,
-                                      paddingVertical: 10,
+                                      minHeight: 48,
+                                      justifyContent: 'center',
                                       borderRadius: 10,
                                       alignItems: 'center',
                                       borderWidth: 1,
@@ -691,7 +772,7 @@ export default function CarListScreen({ navigation }) {
                                     onPress={() => setExchangeOwnership(option)}
                                   >
                                     <Text style={{
-                                      color: theme.textPrimary,
+                                      color: exchangeOwnership === option ? theme.onAccent : theme.textPrimary,
                                       fontWeight: exchangeOwnership === option ? 'bold' : 'normal',
                                       fontSize: 14,
                                     }}>{option}</Text>
@@ -709,10 +790,14 @@ export default function CarListScreen({ navigation }) {
                                 {['Yes', 'No'].map((option) => (
                                   <TouchableOpacity
                                     key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: exchangeLoan === option }}
+                            accessibilityLabel={`Loan: ${option}`}
                                     style={[{
                                       flex: 1,
                                       backgroundColor: exchangeLoan === option ? theme.primaryAccent : theme.primaryBg,
-                                      paddingVertical: 10,
+                                      minHeight: 48,
+                                      justifyContent: 'center',
                                       borderRadius: 10,
                                       alignItems: 'center',
                                       borderWidth: 1,
@@ -721,7 +806,7 @@ export default function CarListScreen({ navigation }) {
                                     onPress={() => setExchangeLoan(option)}
                                   >
                                     <Text style={{
-                                      color: theme.textPrimary,
+                                      color: exchangeLoan === option ? theme.onAccent : theme.textPrimary,
                                       fontWeight: exchangeLoan === option ? 'bold' : 'normal',
                                       fontSize: 14,
                                     }}>{option}</Text>

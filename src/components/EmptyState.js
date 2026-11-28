@@ -55,7 +55,7 @@ export default function EmptyState({ icon, title, subtitle, buttonText, buttonIc
       gap: 8,
     },
     addButtonText: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 16,
       fontWeight: '600',
     },
@@ -70,7 +70,7 @@ export default function EmptyState({ icon, title, subtitle, buttonText, buttonIc
       <Text style={styles.emptySubtext}>{subtitle}</Text>
       {buttonText && onButtonPress && (
         <TouchableOpacity style={styles.addButton} onPress={onButtonPress}>
-          <MaterialCommunityIcons name={buttonIcon} size={20} color="#FFFFFF" />
+          <MaterialCommunityIcons name={buttonIcon} size={20} color={theme.onAccent} />
           <Text style={styles.addButtonText}>{buttonText}</Text>
         </TouchableOpacity>
       )}

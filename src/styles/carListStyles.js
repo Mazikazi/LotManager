@@ -32,19 +32,19 @@ export const createCarListStyles = (theme) => StyleSheet.create({
         flex: 1,
     },
     totalLabel: {
-        color: '#FFFFFF',
+        color: theme.onAccent,
         fontSize: 14,
         marginBottom: 6,
         opacity: 0.9,
     },
     totalValue: {
-        color: '#FFFFFF',
+        color: theme.onAccent,
         fontSize: 28,
         fontWeight: 'bold',
         marginBottom: 4,
     },
     totalCount: {
-        color: '#FFFFFF',
+        color: theme.onAccent,
         fontSize: 13,
         opacity: 0.8,
     },
@@ -53,7 +53,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
     carPrice: {
         fontSize: 24,
         fontWeight: 'bold',
-        color: theme.primaryAccent,
+        color: theme.accentText,
     },
     actionButtons: {
         flexDirection: 'row',
@@ -87,7 +87,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
         alignItems: 'center',
     },
     sellButtonText: {
-        color: '#FFFFFF',
+        color: theme.onAccent,
         fontSize: 15,
         fontWeight: 'bold',
     },
@@ -101,7 +101,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
     carPriceCompact: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: theme.primaryAccent,
+        color: theme.accentText,
     },
     actionButtonsCompact: {
         flexDirection: 'row',
@@ -109,6 +109,8 @@ export const createCarListStyles = (theme) => StyleSheet.create({
         marginTop: 8,
     },
     exchangeButtonCompact: {
+        minHeight: 48,
+        minWidth: 48,
         backgroundColor: 'transparent',
         borderWidth: 2,
         borderColor: theme.primaryAccent,
@@ -122,6 +124,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
         fontSize: 16,
     },
     sellButtonCompact: {
+        minHeight: 48,
         flex: 1,
         backgroundColor: theme.primaryAccent,
         borderWidth: 2,
@@ -132,7 +135,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
         alignItems: 'center',
     },
     sellButtonTextCompact: {
-        color: '#FFFFFF',
+        color: theme.onAccent,
         fontSize: 13,
         fontWeight: 'bold',
     },
@@ -144,6 +147,8 @@ export const createCarListStyles = (theme) => StyleSheet.create({
         marginTop: 8,
     },
     exchangeButtonGrid: {
+        minHeight: 48,
+        minWidth: 48,
         backgroundColor: 'transparent',
         borderWidth: 2,
         borderColor: theme.primaryAccent,
@@ -157,6 +162,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
         fontSize: 14,
     },
     sellButtonGrid: {
+        minHeight: 48,
         flex: 1,
         backgroundColor: theme.primaryAccent,
         borderWidth: 2,
@@ -167,7 +173,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
         alignItems: 'center',
     },
     sellButtonTextGrid: {
-        color: '#FFFFFF',
+        color: theme.onAccent,
         fontSize: 12,
         fontWeight: 'bold',
     },
@@ -232,7 +238,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
     exchangeValueLabel: {
         fontSize: 14,
         fontWeight: 'bold',
-        color: theme.primaryAccent,
+        color: theme.accentText,
         marginBottom: 4,
     },
     exchangeValueHint: {
@@ -251,7 +257,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
         borderStyle: 'dashed',
     },
     oldCarLabel: {
-        fontSize: 11,
+        fontSize: 12,
         color: theme.textSecondary,
         marginBottom: 6,
         textTransform: 'uppercase',
@@ -271,7 +277,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
     oldCarPrice: {
         fontSize: 15,
         fontWeight: '600',
-        color: theme.primaryAccent,
+        color: theme.accentText,
     },
     newCarLabel: {
         fontSize: 14,
@@ -282,7 +288,7 @@ export const createCarListStyles = (theme) => StyleSheet.create({
     exchangePriceLabel: {
         fontSize: 13,
         fontWeight: 'bold',
-        color: theme.primaryAccent,
+        color: theme.accentText,
         marginBottom: 6,
     },
     exchangePriceInput: {

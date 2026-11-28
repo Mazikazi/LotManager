@@ -153,7 +153,7 @@ export const createSharedStyles = (theme) => StyleSheet.create({
     carPriceGrid: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: theme.primaryAccent,
+        color: theme.accentText,
     },
 
     // ── Modal Base Styles ─────────────────────────────────────────────────
@@ -189,7 +189,7 @@ export const createSharedStyles = (theme) => StyleSheet.create({
     modalInfoValue: {
         fontSize: 22,
         fontWeight: 'bold',
-        color: theme.primaryAccent,
+        color: theme.accentText,
     },
     inputGroup: {
         marginBottom: 20,

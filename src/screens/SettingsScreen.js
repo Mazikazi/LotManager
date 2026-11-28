@@ -150,7 +150,7 @@ export default function SettingsScreen({ navigation }) {
                     <MaterialCommunityIcons
                       name={field.enabled ? 'check' : 'circle-outline'}
                       size={16}
-                      color={field.enabled ? '#FFFFFF' : theme.textSecondary}
+                      color={field.enabled ? theme.onAccent : theme.textSecondary}
                     />
                   </TouchableOpacity>
                   <Text style={styles.fieldLabel}>{field.label}</Text>
@@ -299,7 +299,7 @@ const createStyles = (theme) => StyleSheet.create({
     ...createShadow(theme, 'small'),
   },
   addFieldButtonText: {
-    color: '#FFFFFF',
+    color: theme.onAccent,
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -342,8 +342,8 @@ const createStyles = (theme) => StyleSheet.create({
   },
   customBadge: {
     backgroundColor: theme.primaryAccent,
-    color: '#FFFFFF',
-    fontSize: 11,
+    color: theme.onAccent,
+    fontSize: 12,
     fontWeight: 'bold',
     paddingVertical: 4,
     paddingHorizontal: 10,
@@ -401,7 +401,7 @@ const createStyles = (theme) => StyleSheet.create({
     ...createShadow(theme, 'small'),
   },
   confirmButtonText: {
-    color: '#FFFFFF',
+    color: theme.onAccent,
     fontSize: 15,
     fontWeight: 'bold',
   },

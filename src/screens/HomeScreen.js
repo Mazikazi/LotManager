@@ -95,7 +95,7 @@ export default function HomeScreen({ navigation }) {
                 activeOpacity={0.8}
               >
                 <View style={styles.summaryIcon}>
-                  <MaterialCommunityIcons name="car" size={24} color="#FFFFFF" />
+                  <MaterialCommunityIcons name="car" size={24} color={theme.onAccent} />
                 </View>
                 <Text style={styles.summaryLabel}>In Stock</Text>
                 <Text style={styles.summaryValue}>{stats.totalInStock}</Text>
@@ -110,7 +110,7 @@ export default function HomeScreen({ navigation }) {
                 activeOpacity={0.8}
               >
                 <View style={styles.summaryIcon}>
-                  <MaterialCommunityIcons name="cash" size={24} color="#FFFFFF" />
+                  <MaterialCommunityIcons name="cash" size={24} color={theme.onAccent} />
                 </View>
                 <Text style={styles.summaryLabel}>Revenue</Text>
                 <Text style={styles.summaryValue}>
@@ -152,12 +152,12 @@ export default function HomeScreen({ navigation }) {
               <View style={styles.quickStatDivider} />
               <View style={styles.quickStatRow}>
                 <Text style={styles.quickStatLabel}>In Stock</Text>
-                <Text style={[styles.quickStatValue, { color: theme.primaryAccent }]}>{stats.totalInStock}</Text>
+                <Text style={[styles.quickStatValue, { color: theme.accentText }]}>{stats.totalInStock}</Text>
               </View>
               <View style={styles.quickStatDivider} />
               <View style={styles.quickStatRow}>
                 <Text style={styles.quickStatLabel}>Sold</Text>
-                <Text style={[styles.quickStatValue, { color: theme.successButton }]}>{stats.totalSold}</Text>
+                <Text style={[styles.quickStatValue, { color: theme.profit }]}>{stats.totalSold}</Text>
               </View>
             </View>
           </View>
@@ -206,19 +206,19 @@ const createStyles = (theme) =>
       marginBottom: spacing.md,
     },
     summaryLabel: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 13,
       marginBottom: spacing.sm,
       fontWeight: '600',
       opacity: 0.9,
     },
     summaryValue: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 24,
       fontWeight: 'bold',
     },
     summarySubvalue: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 14,
       marginTop: spacing.xs,
       opacity: 0.8,

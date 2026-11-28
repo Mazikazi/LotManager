@@ -59,6 +59,14 @@ export default function SoldCarsScreen({ navigation }) {
     setActionMenuVisible(true);
   };
 
+  // One sentence a screen reader can read for a whole sold-car card
+  const describeSold = (c) => {
+    const name = c.plate_number || c.model_name || 'Unknown car';
+    if (c.status === 'EXCHANGED') return `${name}, exchanged`;
+    const profit = (c.sold_price || 0) - (c.purchase_price || 0);
+    return `${name}, sold for ₹${(c.sold_price || 0).toLocaleString()}, ${profit >= 0 ? 'profit' : 'loss'} of ₹${Math.abs(profit).toLocaleString()}`;
+  };
+
   const openCarDetail = (car) => {
     navigation.navigate('CarDetail', { car, onRefresh: loadSoldCars });
   };
@@ -209,6 +217,11 @@ export default function SoldCarsScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardFull}
+        accessibilityRole="button"
+        accessibilityLabel={describeSold(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[{ name: 'more', label: 'More actions' }]}
+        onAccessibilityAction={() => openActionMenu(item)}
         onPress={() => openCarDetail(item)}
         onLongPress={() => openActionMenu(item)}
         activeOpacity={0.7}
@@ -223,7 +236,7 @@ export default function SoldCarsScreen({ navigation }) {
           )}
           {isExchanged && (
             <View style={styles.exchangeTag}>
-              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.onAccent} />
               <Text style={styles.exchangeTagText}>Exchanged</Text>
             </View>
           )}
@@ -262,8 +275,8 @@ export default function SoldCarsScreen({ navigation }) {
             )}
             {item.created_at && item.sold_at && (
               <View style={[styles.metaBadge, { backgroundColor: theme.primaryAccent }]}>
-                <MaterialCommunityIcons name="timer-outline" size={13} color={theme.textPrimary} />
-                <Text style={[styles.metaBadgeText, { color: theme.textPrimary }]}>
+                <MaterialCommunityIcons name="timer-outline" size={13} color={theme.onAccent} />
+                <Text style={[styles.metaBadgeText, { color: theme.onAccent }]}>
                   {getDaysInStock(item.created_at, item.sold_at)} days
                 </Text>
               </View>
@@ -272,7 +285,7 @@ export default function SoldCarsScreen({ navigation }) {
 
           {isExchanged ? (
             <View style={styles.exchangeInfoBadge}>
-              <MaterialCommunityIcons name="swap-horizontal" size={14} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="swap-horizontal" size={14} color={theme.onAccent} />
               <Text style={styles.exchangeInfoText}>Exchanged — No Revenue</Text>
             </View>
           ) : (
@@ -297,8 +310,8 @@ export default function SoldCarsScreen({ navigation }) {
                 </View>
               </View>
 
-              <View style={[styles.profitBadge, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
-                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={14} color={theme.textPrimary} />
+              <View style={[styles.profitBadge, { backgroundColor: isProfit ? theme.profitFill : theme.lossFill }]}>
+                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={14} color="#FFFFFF" />
                 <Text style={styles.profitText}>
                   {isProfit ? 'Profit' : 'Loss'}: {isProfit ? '+' : ''}₹{profit.toLocaleString()}
                 </Text>
@@ -320,6 +333,11 @@ export default function SoldCarsScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardCompact}
+        accessibilityRole="button"
+        accessibilityLabel={describeSold(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[{ name: 'more', label: 'More actions' }]}
+        onAccessibilityAction={() => openActionMenu(item)}
         onPress={() => openCarDetail(item)}
         onLongPress={() => openActionMenu(item)}
         activeOpacity={0.7}
@@ -342,7 +360,7 @@ export default function SoldCarsScreen({ navigation }) {
 
           {isExchanged ? (
             <View style={styles.exchangeTagCompact}>
-              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.onAccent} />
               <Text style={styles.exchangeTagTextCompact}>Exchanged</Text>
             </View>
           ) : (
@@ -357,8 +375,8 @@ export default function SoldCarsScreen({ navigation }) {
                 </Text>
               </View>
 
-              <View style={[styles.profitBadgeCompact, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
-                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={12} color={theme.textPrimary} />
+              <View style={[styles.profitBadgeCompact, { backgroundColor: isProfit ? theme.profitFill : theme.lossFill }]}>
+                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={12} color="#FFFFFF" />
                 <Text style={styles.profitTextCompact}>
                   {isProfit ? '+' : ''}₹{profit.toLocaleString()}
                 </Text>
@@ -380,6 +398,11 @@ export default function SoldCarsScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardGrid}
+        accessibilityRole="button"
+        accessibilityLabel={describeSold(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[{ name: 'more', label: 'More actions' }]}
+        onAccessibilityAction={() => openActionMenu(item)}
         onPress={() => openCarDetail(item)}
         onLongPress={() => openActionMenu(item)}
         activeOpacity={0.7}
@@ -399,7 +422,7 @@ export default function SoldCarsScreen({ navigation }) {
 
           {isExchanged ? (
             <View style={styles.exchangeTagGrid}>
-              <MaterialCommunityIcons name="swap-horizontal" size={10} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="swap-horizontal" size={10} color={theme.onAccent} />
               <Text style={styles.exchangeTagTextGrid}>Exchanged</Text>
             </View>
           ) : (
@@ -408,8 +431,8 @@ export default function SoldCarsScreen({ navigation }) {
                 ₹{item.sold_price ? item.sold_price.toLocaleString() : '0'}
               </Text>
 
-              <View style={[styles.profitBadgeGrid, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
-                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={11} color={theme.textPrimary} />
+              <View style={[styles.profitBadgeGrid, { backgroundColor: isProfit ? theme.profitFill : theme.lossFill }]}>
+                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={11} color="#FFFFFF" />
                 <Text style={styles.profitTextGrid}>
                   {isProfit ? '+' : ''}₹{profit.toLocaleString()}
                 </Text>
@@ -433,7 +456,7 @@ export default function SoldCarsScreen({ navigation }) {
           <View style={styles.summaryContainer}>
             <View style={styles.summaryCard}>
               <View style={styles.summaryCardIcon}>
-                <MaterialCommunityIcons name="cash" size={24} color={theme.textPrimary} />
+                <MaterialCommunityIcons name="cash" size={24} color={theme.onAccent} />
               </View>
               <Text style={styles.summaryLabel}>Total Revenue</Text>
               <Text style={styles.summaryValue}>₹{totalRevenue.toLocaleString()}</Text>
@@ -443,10 +466,10 @@ export default function SoldCarsScreen({ navigation }) {
               backgroundColor: totalProfit >= 0 ? theme.successButton : theme.dangerButton
             }]}>
               <View style={styles.summaryCardIcon}>
-                <MaterialCommunityIcons name={totalProfit >= 0 ? 'trending-up' : 'trending-down'} size={24} color={theme.textPrimary} />
+                <MaterialCommunityIcons name={totalProfit >= 0 ? 'trending-up' : 'trending-down'} size={24} color="#FFFFFF" />
               </View>
-              <Text style={styles.summaryLabel}>Profit from Sales</Text>
-              <Text style={styles.summaryValue}>
+              <Text style={[styles.summaryLabel, { color: '#FFFFFF' }]}>Profit from Sales</Text>
+              <Text style={[styles.summaryValue, { color: '#FFFFFF' }]}>
                 {totalProfit >= 0 ? '+' : ''}₹{totalProfit.toLocaleString()}
               </Text>
             </View>
@@ -544,7 +567,7 @@ export default function SoldCarsScreen({ navigation }) {
                   style={[styles.actionMenuItem, styles.actionMenuItemDanger]}
                   onPress={deleteCar}
                 >
-                  <MaterialCommunityIcons name="delete" size={24} color={theme.dangerButton} style={{ marginRight: 15 }} />
+                  <MaterialCommunityIcons name="delete" size={24} color={theme.loss} style={{ marginRight: 15 }} />
                   <Text style={[styles.actionMenuText, styles.actionMenuTextDanger]}>Delete Car</Text>
                 </TouchableOpacity>
 
@@ -567,7 +590,7 @@ export default function SoldCarsScreen({ navigation }) {
           >
             <View style={styles.modalOverlay}>
               <View style={styles.editModalContent}>
-                <MaterialCommunityIcons name="pencil" size={46} color={theme.primaryAccent} style={{ alignSelf: 'center', marginBottom: 16 }} />
+                <MaterialCommunityIcons name="pencil" size={46} color={theme.accentText} style={{ alignSelf: 'center', marginBottom: 16 }} />
                 <Text style={styles.modalTitle}>Edit Sale Price</Text>
                 <Text style={styles.modalSubtitle}>
                   {selectedCar?.plate_number || selectedCar?.model_name}

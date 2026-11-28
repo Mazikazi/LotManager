@@ -189,6 +189,8 @@ export default function AddCarScreen({ navigation }) {
                 <TouchableOpacity
                   style={styles.removeImageButton}
                   onPress={() => setImageUri(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove photo"
                 >
                   <Text style={styles.removeImageText}>✕</Text>
                 </TouchableOpacity>
@@ -202,12 +204,12 @@ export default function AddCarScreen({ navigation }) {
 
             {/* Photo Buttons */}
             <View style={styles.photoButtons}>
-              <TouchableOpacity style={styles.photoButton} onPress={takePhoto}>
-                <MaterialCommunityIcons name="camera" size={20} color="#FFFFFF" />
+              <TouchableOpacity style={styles.photoButton} onPress={takePhoto} accessibilityRole="button" accessibilityLabel="Take a photo with the camera">
+                <MaterialCommunityIcons name="camera" size={20} color={theme.onAccent} />
                 <Text style={styles.photoButtonText}>Take Photo</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.photoButton} onPress={pickImage}>
-                <MaterialCommunityIcons name="image-multiple" size={20} color="#FFFFFF" />
+              <TouchableOpacity style={styles.photoButton} onPress={pickImage} accessibilityRole="button" accessibilityLabel="Choose a photo from the gallery">
+                <MaterialCommunityIcons name="image-multiple" size={20} color={theme.onAccent} />
                 <Text style={styles.photoButtonText}>Choose Photo</Text>
               </TouchableOpacity>
             </View>
@@ -278,6 +280,9 @@ export default function AddCarScreen({ navigation }) {
                         {['1st', '2nd', '3rd', '4+'].map((option) => (
                           <TouchableOpacity
                             key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: ownership === option }}
+                            accessibilityLabel={`Owner: ${option}`}
                             style={[
                               styles.optionButton,
                               ownership === option && styles.optionButtonActive
@@ -305,6 +310,9 @@ export default function AddCarScreen({ navigation }) {
                         {['Yes', 'No'].map((option) => (
                           <TouchableOpacity
                             key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: loan === option }}
+                            accessibilityLabel={`Loan: ${option}`}
                             style={[
                               styles.optionButton,
                               loan === option && styles.optionButtonActive
@@ -436,9 +444,9 @@ const createStyles = (theme) =>
       position: 'absolute',
       top: 10,
       right: 10,
-      width: 35,
-      height: 35,
-      borderRadius: 17.5,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       backgroundColor: theme.dangerButton,
       justifyContent: 'center',
       alignItems: 'center',
@@ -481,7 +489,7 @@ const createStyles = (theme) =>
       ...createShadow(theme, 'small'),
     },
     photoButtonText: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 16,
       fontWeight: '600',
     },
@@ -515,8 +523,8 @@ const createStyles = (theme) =>
       borderRadius: 6,
     },
     customBadgeText: {
-      color: '#FFFFFF',
-      fontSize: 10,
+      color: theme.onAccent,
+      fontSize: 12,
       fontWeight: 'bold',
     },
     input: {
@@ -531,7 +539,7 @@ const createStyles = (theme) =>
       borderColor: theme.dangerButton,
     },
     errorText: {
-      color: theme.dangerButton,
+      color: theme.loss,
       fontSize: 13,
       marginTop: 6,
     },
@@ -556,7 +564,7 @@ const createStyles = (theme) =>
       fontWeight: '600',
     },
     optionButtonTextActive: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
     },
     buttonRow: {
       flexDirection: 'row',

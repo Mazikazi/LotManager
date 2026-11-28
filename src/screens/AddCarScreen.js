@@ -9,9 +9,11 @@ import { useCustomFields } from '../utils/useCustomFields';
 import { createShadow, spacing, radius } from '../utils/spacing';
 import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
+import { useToast } from '../components/Toast';
 
 export default function AddCarScreen({ navigation }) {
   const { theme } = useTheme();
+  const toast = useToast();
   const styles = createStyles(theme);
 
   const [plateNumber, setPlateNumber] = useState('');
@@ -83,6 +85,21 @@ export default function AddCarScreen({ navigation }) {
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
+  // Ask first when there is something typed, so one mis-tap does not wipe the form
+  const confirmReset = () => {
+    const hasData =
+      plateNumber || modelName || year || ownership || loan || purchasePrice || imageUri ||
+      Object.values(customFieldValues).some(Boolean);
+    if (!hasData) {
+      resetForm();
+      return;
+    }
+    Alert.alert('Clear the form?', 'Everything you typed will be removed.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: resetForm },
+    ]);
+  };
+
   const saveCar = () => {
     const has = (id) => allFields.some((f) => f.id === id);
     const found = validateCarInput({
@@ -132,9 +149,14 @@ export default function AddCarScreen({ navigation }) {
         }
       });
 
-      Alert.alert('Success', 'Car added successfully!', [
-        { text: 'OK', onPress: () => navigation.goBack() }
-      ]);
+      // Clear the form so a second tap on Save cannot add the same car twice,
+      // then show the stock list where the new car is at the top.
+      resetForm();
+      toast.show({
+        message: `${cleanPlate || cleanModel || 'Car'} added to stock`,
+        duration: 4000,
+      });
+      navigation.navigate('CarsTab');
     } catch (error) {
       Alert.alert('Error', 'Failed to add car. Please try again.');
     }
@@ -346,7 +368,7 @@ export default function AddCarScreen({ navigation }) {
 
             {/* Buttons */}
             <View style={styles.buttonRow}>
-              <TouchableOpacity style={styles.resetButton} onPress={resetForm}>
+              <TouchableOpacity style={styles.resetButton} onPress={confirmReset}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                   <MaterialCommunityIcons name="refresh" size={18} color={theme.textSecondary} />
                   <Text style={styles.resetButtonText}>Reset</Text>

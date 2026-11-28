@@ -12,9 +12,11 @@ import { createSharedStyles } from '../styles/sharedStyles';
 import { createCarListStyles } from '../styles/carListStyles';
 import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
+import { useToast } from '../components/Toast';
 
 export default function CarListScreen({ navigation }) {
   const { theme } = useTheme();
+  const toast = useToast();
   const styles = useMemo(() => ({ ...createSharedStyles(theme), ...createCarListStyles(theme) }), [theme]);
 
   const [cars, setCars] = useState([]);
@@ -134,11 +136,48 @@ export default function CarListScreen({ navigation }) {
         [cleanPrice, currentDate, selectedCar.id]
       );
 
-      Alert.alert('Success', 'Car sold successfully!');
+      const soldCar = selectedCar;
       setModalVisible(false);
       loadCars();
+      toast.show({
+        message: `${soldCar.plate_number || soldCar.model_name || 'Car'} sold for ₹${cleanPrice.toLocaleString()}`,
+        actionLabel: 'Undo',
+        onAction: () => undoSale(soldCar.id),
+      });
     } catch (error) {
       Alert.alert('Error', 'Failed to sell car. Please try again.');
+    }
+  };
+
+  // Put a car sold a moment ago back in stock
+  const undoSale = (carId) => {
+    try {
+      db.runSync(
+        `UPDATE cars SET status = 'IN', sold_price = NULL, sold_at = NULL WHERE id = ?`,
+        [carId]
+      );
+      loadCars();
+      toast.show({ message: 'Sale undone. The car is back in stock.' });
+    } catch (error) {
+      Alert.alert('Error', 'Could not undo the sale. Find the car in the Sold tab and use Bring Back to Stock.');
+    }
+  };
+
+  // Remove the car that came in through an exchange and bring the old car back
+  const undoExchange = (oldCarId, newCarId) => {
+    try {
+      db.withTransactionSync(() => {
+        db.runSync(`DELETE FROM car_custom_fields WHERE car_id = ?`, [newCarId]);
+        db.runSync(`DELETE FROM cars WHERE id = ?`, [newCarId]);
+        db.runSync(
+          `UPDATE cars SET status = 'IN', sold_price = NULL, sold_at = NULL WHERE id = ?`,
+          [oldCarId]
+        );
+      });
+      loadCars();
+      toast.show({ message: 'Exchange undone. The old car is back in stock.' });
+    } catch (error) {
+      Alert.alert('Error', 'Could not undo the exchange. Nothing was changed.');
     }
   };
 
@@ -170,6 +209,7 @@ export default function CarListScreen({ navigation }) {
 
       // Both changes happen together. If anything fails, nothing is saved,
       // so the old car is never marked as exchanged without the new car being added.
+      let newCarId = null;
       db.withTransactionSync(() => {
         db.runSync(
           `UPDATE cars SET status = 'EXCHANGED', sold_price = ?, sold_at = ? WHERE id = ?`,
@@ -191,7 +231,7 @@ export default function CarListScreen({ navigation }) {
         );
 
         // Save custom field values for the new car
-        const newCarId = result.lastInsertRowId;
+        newCarId = result.lastInsertRowId;
         if (newCarId) {
           const customFields = allFields.filter(f => f.custom);
           customFields.forEach(field => {
@@ -203,9 +243,14 @@ export default function CarListScreen({ navigation }) {
         }
       });
 
-      Alert.alert('Success', 'Car exchanged successfully!');
+      const oldCar = selectedCar;
       setExchangeModalVisible(false);
       loadCars();
+      toast.show({
+        message: `${oldCar.plate_number || oldCar.model_name || 'Car'} exchanged`,
+        actionLabel: 'Undo',
+        onAction: () => undoExchange(oldCar.id, newCarId),
+      });
     } catch (error) {
       Alert.alert('Error', 'Failed to exchange car. Nothing was changed. Please try again.');
     }
@@ -291,7 +336,7 @@ export default function CarListScreen({ navigation }) {
                 openSellModal(item);
               }}
             >
-              <Text style={styles.sellButtonText}>SELL</Text>
+              <Text style={styles.sellButtonText}>Sell</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -349,7 +394,7 @@ export default function CarListScreen({ navigation }) {
                 openSellModal(item);
               }}
             >
-              <Text style={styles.sellButtonTextCompact}>SELL</Text>
+              <Text style={styles.sellButtonTextCompact}>Sell</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -400,7 +445,7 @@ export default function CarListScreen({ navigation }) {
                 openSellModal(item);
               }}
             >
-              <Text style={styles.sellButtonTextGrid}>SELL</Text>
+              <Text style={styles.sellButtonTextGrid}>Sell</Text>
             </TouchableOpacity>
           </View>
         </View>

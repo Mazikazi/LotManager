@@ -6,12 +6,14 @@ import { db, getCustomFieldValues, saveCustomFieldValue, deleteCustomFields, for
 import { useTheme } from '../utils/ThemeContext';
 import { useCustomFields } from '../utils/useCustomFields';
 import { createShadow, spacing, radius } from '../utils/spacing';
-import { sanitizeString, validateYear, validatePrice } from '../utils/validation';
+import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
+import { useToast } from '../components/Toast';
 
 
 export default function CarDetailScreen({ route, navigation }) {
   const { theme } = useTheme();
+  const toast = useToast();
   const styles = createStyles(theme);
 
   const { car, onRefresh } = route.params;
@@ -77,6 +79,19 @@ export default function CarDetailScreen({ route, navigation }) {
   };
 
   const saveChanges = () => {
+    const has = (id) => allFields.some((f) => f.id === id);
+    const found = validateCarInput({
+      plate: plateNumber,
+      model: modelName,
+      year,
+      price: purchasePrice,
+      enabled: { plate: has('plate_number'), model: has('model_name'), year: has('year'), price: has('purchase_price') },
+    });
+    if (Object.keys(found).length > 0) {
+      Alert.alert('Please check the form', Object.values(found).join('\n'));
+      return;
+    }
+
     try {
       // Sanitise all inputs before DB update (OWASP M4)
       const cleanPlate = sanitizeString(plateNumber);
@@ -109,10 +124,10 @@ export default function CarDetailScreen({ route, navigation }) {
         }
       });
 
-      Alert.alert('Success', 'Car updated successfully!');
       setEditMode(false);
       if (onRefresh) onRefresh();
       navigation.goBack();
+      toast.show({ message: 'Changes saved', duration: 3500 });
     } catch (error) {
       Alert.alert('Error', 'Failed to update car. Please try again.');
     }
@@ -131,9 +146,9 @@ export default function CarDetailScreen({ route, navigation }) {
             try {
               deleteCustomFields(car.id);
               db.runSync(`DELETE FROM cars WHERE id = ?`, [car.id]);
-              Alert.alert('Success', 'Car deleted successfully!');
               if (onRefresh) onRefresh();
               navigation.goBack();
+              toast.show({ message: 'Car deleted', duration: 3500 });
             } catch (error) {
               Alert.alert('Error', 'Failed to delete car. Please try again.');
             }
@@ -504,18 +519,22 @@ export default function CarDetailScreen({ route, navigation }) {
                   </View>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.deleteButton}
-                  onPress={deleteCar}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                    <MaterialCommunityIcons name="delete" size={18} color="#FFFFFF" />
-                    <Text style={styles.deleteButtonText}>Delete</Text>
-                  </View>
-                </TouchableOpacity>
               </>
             )}
           </View>
+
+          {/* Delete is rare and cannot be undone, so it is a quiet link under the main buttons */}
+          {!editMode && (
+            <TouchableOpacity
+              style={styles.deleteLink}
+              onPress={deleteCar}
+              accessibilityRole="button"
+              accessibilityLabel="Delete this car"
+            >
+              <MaterialCommunityIcons name="delete-outline" size={20} color={theme.dangerButton} />
+              <Text style={styles.deleteLinkText}>Delete this car</Text>
+            </TouchableOpacity>
+          )}
 
           <View style={styles.spacer} />
         </View>
@@ -756,6 +775,19 @@ const createStyles = (theme) => StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 17,
     fontWeight: 'bold',
+  },
+  deleteLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    marginTop: 16,
+  },
+  deleteLinkText: {
+    color: theme.dangerButton,
+    fontSize: 16,
+    fontWeight: '600',
   },
   deleteButton: {
     flex: 1,

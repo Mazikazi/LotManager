@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { initDB } from './src/db/database';
 import { ThemeProvider, useTheme } from './src/utils/ThemeContext';
 import { SettingsProvider } from './src/utils/SettingsContext';
+import { ToastProvider } from './src/components/Toast';
 
 import PinScreen from './src/screens/PinScreen';
 import TabNavigator from './src/navigation/TabNavigator';
@@ -72,7 +73,9 @@ export default function App() {
   return (
     <ThemeProvider>
       <SettingsProvider>
-        <AppNavigator />
+        <ToastProvider>
+          <AppNavigator />
+        </ToastProvider>
       </SettingsProvider>
     </ThemeProvider>
   );

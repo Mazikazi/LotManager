@@ -11,9 +11,11 @@ import { createSharedStyles } from '../styles/sharedStyles';
 import { createSoldCarsStyles } from '../styles/soldCarsStyles';
 import { validatePrice } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
+import { useToast } from '../components/Toast';
 
 export default function SoldCarsScreen({ navigation }) {
   const { theme } = useTheme();
+  const toast = useToast();
   const styles = useMemo(() => ({ ...createSharedStyles(theme), ...createSoldCarsStyles(theme) }), [theme]);
 
   const [soldCars, setSoldCars] = useState([]);
@@ -29,7 +31,7 @@ export default function SoldCarsScreen({ navigation }) {
   const loadSoldCars = () => {
     try {
       const cars = db.getAllSync(
-        `SELECT * FROM cars WHERE status IN ('SOLD', 'EXCHANGED') ORDER BY created_at DESC`
+        `SELECT * FROM cars WHERE status IN ('SOLD', 'EXCHANGED') ORDER BY COALESCE(sold_at, created_at) DESC`
       );
       setSoldCars(cars);
 
@@ -57,6 +59,36 @@ export default function SoldCarsScreen({ navigation }) {
     setActionMenuVisible(true);
   };
 
+  const openCarDetail = (car) => {
+    navigation.navigate('CarDetail', { car, onRefresh: loadSoldCars });
+  };
+
+  // Always-visible button for Edit price, Bring back and Delete
+  const renderMoreButton = (item) => (
+    <TouchableOpacity
+      style={{
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: theme.cardBg,
+        borderWidth: 1,
+        borderColor: theme.border,
+        justifyContent: 'center',
+        alignItems: 'center',
+        zIndex: 2,
+      }}
+      onPress={() => openActionMenu(item)}
+      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+      accessibilityRole="button"
+      accessibilityLabel={`More actions for ${item.plate_number || item.model_name || 'this car'}`}
+    >
+      <MaterialCommunityIcons name="dots-vertical" size={22} color={theme.textPrimary} />
+    </TouchableOpacity>
+  );
+
   const openEditModal = () => {
     setNewSoldPrice(selectedCar?.sold_price?.toString() || '');
     setActionMenuVisible(false);
@@ -76,14 +108,27 @@ export default function SoldCarsScreen({ navigation }) {
     }
 
     try {
+      const carId = selectedCar.id;
+      const oldPrice = selectedCar.sold_price;
       db.runSync(
         `UPDATE cars SET sold_price = ? WHERE id = ?`,
-        [cleanPrice, selectedCar.id]
+        [cleanPrice, carId]
       );
 
-      Alert.alert('Success', 'Sale price updated successfully!');
       setEditModalVisible(false);
       loadSoldCars();
+      toast.show({
+        message: `Sale price changed to ₹${cleanPrice.toLocaleString()}`,
+        actionLabel: 'Undo',
+        onAction: () => {
+          try {
+            db.runSync(`UPDATE cars SET sold_price = ? WHERE id = ?`, [oldPrice, carId]);
+            loadSoldCars();
+          } catch (error) {
+            Alert.alert('Error', 'Could not undo. Please edit the price again.');
+          }
+        },
+      });
     } catch (error) {
       Alert.alert('Error', 'Failed to update price. Please try again.');
     }
@@ -99,14 +144,29 @@ export default function SoldCarsScreen({ navigation }) {
           text: 'Confirm',
           onPress: () => {
             try {
+              const { id, status, sold_price, sold_at } = selectedCar;
               db.runSync(
                 `UPDATE cars SET status = 'IN', sold_price = NULL, sold_at = NULL WHERE id = ?`,
-                [selectedCar.id]
+                [id]
               );
 
-              Alert.alert('Success', 'Car moved back to stock!');
               setActionMenuVisible(false);
               loadSoldCars();
+              toast.show({
+                message: 'Car moved back to stock',
+                actionLabel: 'Undo',
+                onAction: () => {
+                  try {
+                    db.runSync(
+                      `UPDATE cars SET status = ?, sold_price = ?, sold_at = ? WHERE id = ?`,
+                      [status, sold_price, sold_at, id]
+                    );
+                    loadSoldCars();
+                  } catch (error) {
+                    Alert.alert('Error', 'Could not undo. Please sell the car again from the Cars tab.');
+                  }
+                },
+              });
             } catch (error) {
               Alert.alert('Error', 'Failed to move car. Please try again.');
             }
@@ -128,9 +188,9 @@ export default function SoldCarsScreen({ navigation }) {
           onPress: () => {
             try {
               db.runSync(`DELETE FROM cars WHERE id = ?`, [selectedCar.id]);
-              Alert.alert('Success', 'Car deleted successfully!');
               setActionMenuVisible(false);
               loadSoldCars();
+              toast.show({ message: 'Car deleted' });
             } catch (error) {
               Alert.alert('Error', 'Failed to delete car. Please try again.');
             }
@@ -149,7 +209,8 @@ export default function SoldCarsScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardFull}
-        onPress={() => openActionMenu(item)}
+        onPress={() => openCarDetail(item)}
+        onLongPress={() => openActionMenu(item)}
         activeOpacity={0.7}
       >
         <View style={styles.imageContainer}>
@@ -245,6 +306,7 @@ export default function SoldCarsScreen({ navigation }) {
             </>
           )}
         </View>
+        {renderMoreButton(item)}
       </TouchableOpacity>
     );
   };
@@ -258,7 +320,8 @@ export default function SoldCarsScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardCompact}
-        onPress={() => openActionMenu(item)}
+        onPress={() => openCarDetail(item)}
+        onLongPress={() => openActionMenu(item)}
         activeOpacity={0.7}
       >
         {item.image_uri ? (
@@ -270,7 +333,7 @@ export default function SoldCarsScreen({ navigation }) {
         )}
 
         <View style={styles.carDetailsCompact}>
-          <Text style={styles.carTitleCompact} numberOfLines={1}>
+          <Text style={[styles.carTitleCompact, { marginRight: 40 }]} numberOfLines={1}>
             {item.plate_number || item.model_name || 'Unknown Car'}
           </Text>
           {item.model_name && item.plate_number && (
@@ -303,6 +366,7 @@ export default function SoldCarsScreen({ navigation }) {
             </>
           )}
         </View>
+        {renderMoreButton(item)}
       </TouchableOpacity>
     );
   };
@@ -316,7 +380,8 @@ export default function SoldCarsScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardGrid}
-        onPress={() => openActionMenu(item)}
+        onPress={() => openCarDetail(item)}
+        onLongPress={() => openActionMenu(item)}
         activeOpacity={0.7}
       >
         {item.image_uri ? (
@@ -352,6 +417,7 @@ export default function SoldCarsScreen({ navigation }) {
             </>
           )}
         </View>
+        {renderMoreButton(item)}
       </TouchableOpacity>
     );
   };

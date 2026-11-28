@@ -6,12 +6,14 @@ import { db, getCustomFieldValues, saveCustomFieldValue, deleteCustomFields, for
 import { useTheme } from '../utils/ThemeContext';
 import { useCustomFields } from '../utils/useCustomFields';
 import { createShadow, spacing, radius } from '../utils/spacing';
-import { sanitizeString, validateYear, validatePrice } from '../utils/validation';
+import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
+import { useToast } from '../components/Toast';
 
 
 export default function CarDetailScreen({ route, navigation }) {
   const { theme } = useTheme();
+  const toast = useToast();
   const styles = createStyles(theme);
 
   const { car, onRefresh } = route.params;
@@ -77,6 +79,19 @@ export default function CarDetailScreen({ route, navigation }) {
   };
 
   const saveChanges = () => {
+    const has = (id) => allFields.some((f) => f.id === id);
+    const found = validateCarInput({
+      plate: plateNumber,
+      model: modelName,
+      year,
+      price: purchasePrice,
+      enabled: { plate: has('plate_number'), model: has('model_name'), year: has('year'), price: has('purchase_price') },
+    });
+    if (Object.keys(found).length > 0) {
+      Alert.alert('Please check the form', Object.values(found).join('\n'));
+      return;
+    }
+
     try {
       // Sanitise all inputs before DB update (OWASP M4)
       const cleanPlate = sanitizeString(plateNumber);
@@ -109,10 +124,10 @@ export default function CarDetailScreen({ route, navigation }) {
         }
       });
 
-      Alert.alert('Success', 'Car updated successfully!');
       setEditMode(false);
       if (onRefresh) onRefresh();
       navigation.goBack();
+      toast.show({ message: 'Changes saved', duration: 3500 });
     } catch (error) {
       Alert.alert('Error', 'Failed to update car. Please try again.');
     }
@@ -131,9 +146,9 @@ export default function CarDetailScreen({ route, navigation }) {
             try {
               deleteCustomFields(car.id);
               db.runSync(`DELETE FROM cars WHERE id = ?`, [car.id]);
-              Alert.alert('Success', 'Car deleted successfully!');
               if (onRefresh) onRefresh();
               navigation.goBack();
+              toast.show({ message: 'Car deleted', duration: 3500 });
             } catch (error) {
               Alert.alert('Error', 'Failed to delete car. Please try again.');
             }
@@ -172,13 +187,13 @@ export default function CarDetailScreen({ route, navigation }) {
               <View style={styles.photoEditButtons}>
                 <TouchableOpacity style={styles.photoEditButton} onPress={takePhoto}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <MaterialCommunityIcons name="camera" size={18} color="#FFFFFF" />
+                    <MaterialCommunityIcons name="camera" size={18} color={theme.onAccent} />
                     <Text style={styles.photoEditButtonText}>Camera</Text>
                   </View>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.photoEditButton} onPress={pickImage}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <MaterialCommunityIcons name="image-multiple" size={18} color="#FFFFFF" />
+                    <MaterialCommunityIcons name="image-multiple" size={18} color={theme.onAccent} />
                     <Text style={styles.photoEditButtonText}>Gallery</Text>
                   </View>
                 </TouchableOpacity>
@@ -248,6 +263,9 @@ export default function CarDetailScreen({ route, navigation }) {
                         {['1st', '2nd', '3rd', '4+'].map((option) => (
                           <TouchableOpacity
                             key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: ownership === option }}
+                            accessibilityLabel={`Owner: ${option}`}
                             style={[
                               styles.optionButton,
                               ownership === option && styles.optionButtonActive
@@ -275,6 +293,9 @@ export default function CarDetailScreen({ route, navigation }) {
                         {['Yes', 'No'].map((option) => (
                           <TouchableOpacity
                             key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: loan === option }}
+                            accessibilityLabel={`Loan: ${option}`}
                             style={[
                               styles.optionButton,
                               loan === option && styles.optionButtonActive
@@ -348,7 +369,7 @@ export default function CarDetailScreen({ route, navigation }) {
                 <MaterialCommunityIcons
                   name={car.status === 'EXCHANGED' ? 'swap-horizontal' : 'map-marker'}
                   size={14}
-                  color="#FFFFFF"
+                  color={theme.onAccent}
                 />
                 <Text style={styles.statusText}>
                   {car.status === 'IN' ? 'In Stock' : car.status === 'EXCHANGED' ? 'Exchanged' : 'Sold'}
@@ -458,18 +479,33 @@ export default function CarDetailScreen({ route, navigation }) {
                   <MaterialCommunityIcons
                     name={car.status === 'SOLD' ? 'timer-outline' : 'clock-outline'}
                     size={12}
-                    color="#FFFFFF"
+                    color={car.status === 'SOLD' ? '#FFFFFF' : theme.onAccent}
                   />
-                  <Text style={[styles.timestampLabel, { color: '#FFFFFF' }]}>
+                  <Text style={[styles.timestampLabel, { color: car.status === 'SOLD' ? '#FFFFFF' : theme.onAccent }]}>
                     {car.status === 'SOLD' ? 'Time to Sell' : 'Days in Stock'}
                   </Text>
                 </View>
-                <Text style={[styles.timestampValue, { color: '#FFFFFF' }]}>
+                <Text style={[styles.timestampValue, { color: car.status === 'SOLD' ? '#FFFFFF' : theme.onAccent }]}>
                   {getDaysInStock(car.created_at, car.sold_at)} days
                 </Text>
               </View>
             )}
           </View>
+
+          {/* Sell: the main action for a car in stock. It opens the sell window on the Cars tab. */}
+          {!editMode && car.status === 'IN' && (
+            <TouchableOpacity
+              style={styles.sellButton}
+              onPress={() => navigation.navigate('MainTabs', { screen: 'CarsTab', params: { sellCarId: car.id } })}
+              accessibilityRole="button"
+              accessibilityLabel="Sell this car"
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                <MaterialCommunityIcons name="cash" size={20} color={theme.onAccent} />
+                <Text style={styles.sellButtonText}>Sell this car</Text>
+              </View>
+            </TouchableOpacity>
+          )}
 
           {/* Action Buttons */}
           <View style={styles.actionButtons}>
@@ -499,23 +535,27 @@ export default function CarDetailScreen({ route, navigation }) {
                   onPress={() => setEditMode(true)}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                    <MaterialCommunityIcons name="pencil" size={18} color="#FFFFFF" />
+                    <MaterialCommunityIcons name="pencil" size={18} color={theme.textPrimary} />
                     <Text style={styles.editButtonText}>Edit</Text>
                   </View>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.deleteButton}
-                  onPress={deleteCar}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                    <MaterialCommunityIcons name="delete" size={18} color="#FFFFFF" />
-                    <Text style={styles.deleteButtonText}>Delete</Text>
-                  </View>
-                </TouchableOpacity>
               </>
             )}
           </View>
+
+          {/* Delete is rare and cannot be undone, so it is a quiet link under the main buttons */}
+          {!editMode && (
+            <TouchableOpacity
+              style={styles.deleteLink}
+              onPress={deleteCar}
+              accessibilityRole="button"
+              accessibilityLabel="Delete this car"
+            >
+              <MaterialCommunityIcons name="delete-outline" size={20} color={theme.loss} />
+              <Text style={styles.deleteLinkText}>Delete this car</Text>
+            </TouchableOpacity>
+          )}
 
           <View style={styles.spacer} />
         </View>
@@ -581,7 +621,7 @@ const createStyles = (theme) => StyleSheet.create({
     ...createShadow(theme, 'small'),
   },
   photoEditButtonText: {
-    color: '#FFFFFF',
+    color: theme.onAccent,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -611,7 +651,7 @@ const createStyles = (theme) => StyleSheet.create({
     marginBottom: 25,
   },
   statusText: {
-    color: '#FFFFFF',
+    color: theme.onAccent,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -637,7 +677,7 @@ const createStyles = (theme) => StyleSheet.create({
   infoPriceValue: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: theme.primaryAccent,
+    color: theme.accentText,
   },
   dateSection: {
     gap: 12,
@@ -694,8 +734,8 @@ const createStyles = (theme) => StyleSheet.create({
     borderRadius: 6,
   },
   customBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
+    color: theme.onAccent,
+    fontSize: 12,
     fontWeight: 'bold',
   },
   customBadgeSmall: {
@@ -705,7 +745,7 @@ const createStyles = (theme) => StyleSheet.create({
     borderRadius: 5,
   },
   customBadgeTextSmall: {
-    color: '#FFFFFF',
+    color: theme.onAccent,
     fontSize: 9,
     fontWeight: 'bold',
   },
@@ -737,25 +777,52 @@ const createStyles = (theme) => StyleSheet.create({
     fontWeight: '600',
   },
   optionButtonTextActive: {
-    color: '#FFFFFF',
+    color: theme.onAccent,
   },
   actionButtons: {
     flexDirection: 'row',
     gap: 12,
     marginTop: 10,
   },
-  editButton: {
-    flex: 1,
+  sellButton: {
     backgroundColor: theme.primaryAccent,
     padding: 18,
     borderRadius: radius.lg,
     alignItems: 'center',
+    marginTop: 10,
     ...createShadow(theme, 'medium'),
   },
-  editButtonText: {
-    color: '#FFFFFF',
+  sellButtonText: {
+    color: theme.onAccent,
     fontSize: 17,
     fontWeight: 'bold',
+  },
+  editButton: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    borderWidth: 2,
+    borderColor: theme.primaryAccent,
+    padding: 16,
+    borderRadius: radius.lg,
+    alignItems: 'center',
+  },
+  editButtonText: {
+    color: theme.textPrimary,
+    fontSize: 17,
+    fontWeight: 'bold',
+  },
+  deleteLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    marginTop: 16,
+  },
+  deleteLinkText: {
+    color: theme.loss,
+    fontSize: 16,
+    fontWeight: '600',
   },
   deleteButton: {
     flex: 1,

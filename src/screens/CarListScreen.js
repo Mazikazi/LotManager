@@ -9,12 +9,16 @@ import { useCustomFields } from '../utils/useCustomFields';
 import LayoutToggle, { useLayoutMode } from '../components/LayoutToggle';
 import EmptyState from '../components/EmptyState';
 import { createSharedStyles } from '../styles/sharedStyles';
+import { getStockAge, matchesQuery } from '../utils/helpers';
+import SearchSortBar from '../components/SearchSortBar';
 import { createCarListStyles } from '../styles/carListStyles';
-import { sanitizeString, validateYear, validatePrice } from '../utils/validation';
+import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
+import { useToast } from '../components/Toast';
 
-export default function CarListScreen({ navigation }) {
+export default function CarListScreen({ navigation, route }) {
   const { theme } = useTheme();
+  const toast = useToast();
   const styles = useMemo(() => ({ ...createSharedStyles(theme), ...createCarListStyles(theme) }), [theme]);
 
   const [cars, setCars] = useState([]);
@@ -24,6 +28,11 @@ export default function CarListScreen({ navigation }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [exchangeModalVisible, setExchangeModalVisible] = useState(false);
   const [layoutMode, changeLayout] = useLayoutMode('car_list_layout');
+  const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState('');
+  const [sortIndex, setSortIndex] = useState(0);
+  const [sellError, setSellError] = useState('');
+  const [exchangeErrors, setExchangeErrors] = useState({});
 
   // Exchange car fields
   const [exchangePlateNumber, setExchangePlateNumber] = useState('');
@@ -49,7 +58,9 @@ export default function CarListScreen({ navigation }) {
         `SELECT SUM(purchase_price) as total FROM cars WHERE status = 'IN'`
       );
       setTotalValue(totalResult?.total || 0);
+      setLoadError(false);
     } catch (error) {
+      setLoadError(true);
     }
   };
 
@@ -57,13 +68,35 @@ export default function CarListScreen({ navigation }) {
     const unsubscribe = navigation.addListener('focus', () => {
       loadCars();
       reloadFields();
+
     });
     return unsubscribe;
   }, [navigation]);
 
+  // Opened from the Home "slow stock" card, or from "Sell this car" on the details screen
+  useEffect(() => {
+    if (route?.params?.sort === 'longest') {
+      setSortIndex(1);
+      setQuery('');
+      navigation.setParams({ sort: undefined });
+    }
+
+    const sellCarId = route?.params?.sellCarId;
+    if (sellCarId) {
+      navigation.setParams({ sellCarId: undefined });
+      try {
+        const car = db.getFirstSync(`SELECT * FROM cars WHERE id = ? AND status = 'IN'`, [sellCarId]);
+        if (car) openSellModal(car);
+      } catch (error) {
+        // The car list itself shows an error if the database cannot be read
+      }
+    }
+  }, [route?.params?.sort, route?.params?.sellCarId]);
+
   const openSellModal = (car) => {
     setSelectedCar(car);
     setSoldPrice('');
+    setSellError('');
     setModalVisible(true);
   };
 
@@ -77,6 +110,7 @@ export default function CarListScreen({ navigation }) {
     setExchangePrice('');
     setExchangeImageUri(null);
     setExchangeCustomFieldValues({});
+    setExchangeErrors({});
     setExchangeModalVisible(true);
   };
 
@@ -113,16 +147,12 @@ export default function CarListScreen({ navigation }) {
   };
 
   const sellCar = () => {
-    if (!soldPrice) {
-      Alert.alert('Error', 'Please enter sold price');
-      return;
-    }
-
     const cleanPrice = validatePrice(soldPrice);
-    if (cleanPrice == null) {
-      Alert.alert('Error', 'Please enter a valid numeric price');
+    if (cleanPrice == null || cleanPrice <= 0) {
+      setSellError('Enter the selling price, a number above 0');
       return;
     }
+    setSellError('');
 
     try {
       const currentDate = new Date().toISOString();
@@ -131,15 +161,66 @@ export default function CarListScreen({ navigation }) {
         [cleanPrice, currentDate, selectedCar.id]
       );
 
-      Alert.alert('Success', 'Car sold successfully!');
+      const soldCar = selectedCar;
       setModalVisible(false);
       loadCars();
+      toast.show({
+        message: `${soldCar.plate_number || soldCar.model_name || 'Car'} sold for ₹${cleanPrice.toLocaleString()}`,
+        actionLabel: 'Undo',
+        onAction: () => undoSale(soldCar.id),
+      });
     } catch (error) {
       Alert.alert('Error', 'Failed to sell car. Please try again.');
     }
   };
 
+  // Put a car sold a moment ago back in stock
+  const undoSale = (carId) => {
+    try {
+      db.runSync(
+        `UPDATE cars SET status = 'IN', sold_price = NULL, sold_at = NULL WHERE id = ?`,
+        [carId]
+      );
+      loadCars();
+      toast.show({ message: 'Sale undone. The car is back in stock.' });
+    } catch (error) {
+      Alert.alert('Error', 'Could not undo the sale. Find the car in the Sold tab and use Bring Back to Stock.');
+    }
+  };
+
+  // Remove the car that came in through an exchange and bring the old car back
+  const undoExchange = (oldCarId, newCarId) => {
+    try {
+      db.withTransactionSync(() => {
+        db.runSync(`DELETE FROM car_custom_fields WHERE car_id = ?`, [newCarId]);
+        db.runSync(`DELETE FROM cars WHERE id = ?`, [newCarId]);
+        db.runSync(
+          `UPDATE cars SET status = 'IN', sold_price = NULL, sold_at = NULL WHERE id = ?`,
+          [oldCarId]
+        );
+      });
+      loadCars();
+      toast.show({ message: 'Exchange undone. The old car is back in stock.' });
+    } catch (error) {
+      Alert.alert('Error', 'Could not undo the exchange. Nothing was changed.');
+    }
+  };
+
   const exchangeCar = () => {
+    const has = (id) => allFields.some((f) => f.id === id);
+    const found = validateCarInput({
+      plate: exchangePlateNumber,
+      model: exchangeModelName,
+      year: exchangeYear,
+      price: exchangePrice,
+      enabled: { plate: has('plate_number'), model: has('model_name'), year: has('year'), price: has('purchase_price') },
+    });
+    if (Object.keys(found).length > 0) {
+      setExchangeErrors(found);
+      return;
+    }
+    setExchangeErrors({});
+
     try {
       const currentDate = new Date().toISOString();
 
@@ -151,45 +232,103 @@ export default function CarListScreen({ navigation }) {
       const cleanOwnership = sanitizeString(exchangeOwnership);
       const cleanLoan = sanitizeString(exchangeLoan);
 
-      db.runSync(
-        `UPDATE cars SET status = 'EXCHANGED', sold_price = ?, sold_at = ? WHERE id = ?`,
-        [cleanPrice, currentDate, selectedCar.id]
-      );
+      // Both changes happen together. If anything fails, nothing is saved,
+      // so the old car is never marked as exchanged without the new car being added.
+      let newCarId = null;
+      db.withTransactionSync(() => {
+        db.runSync(
+          `UPDATE cars SET status = 'EXCHANGED', sold_price = ?, sold_at = ? WHERE id = ?`,
+          [cleanPrice, currentDate, selectedCar.id]
+        );
 
-      db.runSync(
-        `INSERT INTO cars (plate_number, model_name, year, ownership, loan, purchase_price, image_uri) 
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [
-          cleanPlate,
-          cleanModel,
-          cleanYear,
-          cleanOwnership,
-          cleanLoan,
-          cleanPrice,
-          exchangeImageUri || null
-        ]
-      );
+        const result = db.runSync(
+          `INSERT INTO cars (plate_number, model_name, year, ownership, loan, purchase_price, image_uri) 
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            cleanPlate,
+            cleanModel,
+            cleanYear,
+            cleanOwnership,
+            cleanLoan,
+            cleanPrice,
+            exchangeImageUri || null
+          ]
+        );
 
-      const newCarId = db.getFirstSync('SELECT last_insert_rowid() as id')?.id;
+        // Save custom field values for the new car
+        newCarId = result.lastInsertRowId;
+        if (newCarId) {
+          const customFields = allFields.filter(f => f.custom);
+          customFields.forEach(field => {
+            const value = sanitizeString(exchangeCustomFieldValues[field.id]);
+            if (value) {
+              saveCustomFieldValue(newCarId, field.id, value);
+            }
+          });
+        }
+      });
 
-      // Save custom field values for the new car
-      if (newCarId) {
-        const customFields = allFields.filter(f => f.custom);
-        customFields.forEach(field => {
-          const value = sanitizeString(exchangeCustomFieldValues[field.id]);
-          if (value) {
-            saveCustomFieldValue(newCarId, field.id, value);
-          }
-        });
-      }
-
-      Alert.alert('Success', 'Car exchanged successfully!');
+      const oldCar = selectedCar;
       setExchangeModalVisible(false);
       loadCars();
+      toast.show({
+        message: `${oldCar.plate_number || oldCar.model_name || 'Car'} exchanged`,
+        actionLabel: 'Undo',
+        onAction: () => undoExchange(oldCar.id, newCarId),
+      });
     } catch (error) {
-      Alert.alert('Error', 'Failed to exchange car. Please try again.');
+      Alert.alert('Error', 'Failed to exchange car. Nothing was changed. Please try again.');
     }
   };
+
+  const carName = (c) => c.plate_number || c.model_name || 'Unknown car';
+
+  // One sentence a screen reader can read for a whole car card
+  const describeCar = (c) =>
+    [
+      carName(c),
+      c.plate_number && c.model_name ? c.model_name : null,
+      c.year ? String(c.year) : null,
+      `₹${(c.purchase_price || 0).toLocaleString()}`,
+      `${getDaysInStock(c.created_at, null)} days in stock`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+  // Days in stock, coloured by age: green up to 30 days, gold up to 60, red after that
+  const renderAgeChip = (item, compact = false) => {
+    if (!item.created_at) return null;
+    const days = getDaysInStock(item.created_at, null);
+    const age = getStockAge(days, theme);
+    return (
+      <View
+        style={[
+          styles.metaBadge,
+          { backgroundColor: age.bg, alignSelf: 'flex-start' },
+          compact && { paddingHorizontal: 8, paddingVertical: 4 },
+        ]}
+      >
+        <MaterialCommunityIcons name="clock-outline" size={compact ? 12 : 14} color={age.fg} />
+        <Text style={[styles.metaBadgeText, { color: age.fg, fontWeight: 'bold', fontSize: compact ? 12 : 14 }]}>
+          {compact ? `${days} days` : `${days} days in stock`}
+        </Text>
+      </View>
+    );
+  };
+
+  // Search and sort. Sorting by days in stock puts the slowest cars first.
+  const SORTS = [
+    { label: 'Newest first', compare: (a, b) => new Date(b.created_at) - new Date(a.created_at) },
+    { label: 'Longest in stock', compare: (a, b) => new Date(a.created_at) - new Date(b.created_at) },
+    { label: 'Price: high to low', compare: (a, b) => (b.purchase_price || 0) - (a.purchase_price || 0) },
+    { label: 'Price: low to high', compare: (a, b) => (a.purchase_price || 0) - (b.purchase_price || 0) },
+  ];
+  const visibleCars = useMemo(
+    () => cars.filter((c) => matchesQuery(c, query)).sort(SORTS[sortIndex].compare),
+    [cars, query, sortIndex]
+  );
+
+  const exchangeErrorStyle = { color: theme.loss, fontSize: 13, marginBottom: 8 };
 
   const openCarDetail = (car) => {
     navigation.navigate('CarDetail', { car, onRefresh: loadCars });
@@ -200,6 +339,17 @@ export default function CarListScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardFull}
+        accessibilityRole="button"
+        accessibilityLabel={describeCar(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[
+          { name: 'sell', label: 'Sell' },
+          { name: 'exchange', label: 'Exchange' },
+        ]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'sell') openSellModal(item);
+          if (e.nativeEvent.actionName === 'exchange') openExchangeModal(item);
+        }}
         onPress={() => openCarDetail(item)}
         activeOpacity={0.7}
       >
@@ -234,14 +384,7 @@ export default function CarListScreen({ navigation }) {
                 <Text style={styles.metaBadgeText}>{item.ownership}</Text>
               </View>
             )}
-            {item.created_at && (
-              <View style={[styles.metaBadge, { backgroundColor: theme.primaryAccent }]}>
-                <MaterialCommunityIcons name="clock-outline" size={13} color={theme.textPrimary} />
-                <Text style={[styles.metaBadgeText, { color: theme.textPrimary }]}>
-                  {getDaysInStock(item.created_at, null)} days in stock
-                </Text>
-              </View>
-            )}
+            {renderAgeChip(item)}
           </View>
 
           <Text style={styles.carPrice}>
@@ -251,6 +394,8 @@ export default function CarListScreen({ navigation }) {
           <View style={styles.actionButtons}>
             <TouchableOpacity
               style={styles.exchangeButton}
+              accessibilityRole="button"
+              accessibilityLabel={`Exchange ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openExchangeModal(item);
@@ -264,12 +409,14 @@ export default function CarListScreen({ navigation }) {
 
             <TouchableOpacity
               style={styles.sellButton}
+              accessibilityRole="button"
+              accessibilityLabel={`Sell ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openSellModal(item);
               }}
             >
-              <Text style={styles.sellButtonText}>SELL</Text>
+              <Text style={styles.sellButtonText}>Sell</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -282,6 +429,17 @@ export default function CarListScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardCompact}
+        accessibilityRole="button"
+        accessibilityLabel={describeCar(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[
+          { name: 'sell', label: 'Sell' },
+          { name: 'exchange', label: 'Exchange' },
+        ]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'sell') openSellModal(item);
+          if (e.nativeEvent.actionName === 'exchange') openExchangeModal(item);
+        }}
         onPress={() => openCarDetail(item)}
         activeOpacity={0.7}
       >
@@ -304,6 +462,7 @@ export default function CarListScreen({ navigation }) {
           {item.year && (
             <Text style={styles.carInfoCompact}>Year: {item.year}</Text>
           )}
+          {renderAgeChip(item, true)}
 
           <Text style={styles.carPriceCompact}>
             ₹{item.purchase_price ? item.purchase_price.toLocaleString() : '0'}
@@ -312,6 +471,8 @@ export default function CarListScreen({ navigation }) {
           <View style={styles.actionButtonsCompact}>
             <TouchableOpacity
               style={styles.exchangeButtonCompact}
+              accessibilityRole="button"
+              accessibilityLabel={`Exchange ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openExchangeModal(item);
@@ -322,12 +483,14 @@ export default function CarListScreen({ navigation }) {
 
             <TouchableOpacity
               style={styles.sellButtonCompact}
+              accessibilityRole="button"
+              accessibilityLabel={`Sell ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openSellModal(item);
               }}
             >
-              <Text style={styles.sellButtonTextCompact}>SELL</Text>
+              <Text style={styles.sellButtonTextCompact}>Sell</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -340,6 +503,17 @@ export default function CarListScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardGrid}
+        accessibilityRole="button"
+        accessibilityLabel={describeCar(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[
+          { name: 'sell', label: 'Sell' },
+          { name: 'exchange', label: 'Exchange' },
+        ]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'sell') openSellModal(item);
+          if (e.nativeEvent.actionName === 'exchange') openExchangeModal(item);
+        }}
         onPress={() => openCarDetail(item)}
         activeOpacity={0.7}
       >
@@ -356,6 +530,8 @@ export default function CarListScreen({ navigation }) {
             {item.plate_number || item.model_name || 'Unknown Car'}
           </Text>
 
+          {renderAgeChip(item, true)}
+
           <Text style={styles.carPriceGrid}>
             ₹{item.purchase_price ? item.purchase_price.toLocaleString() : '0'}
           </Text>
@@ -363,6 +539,8 @@ export default function CarListScreen({ navigation }) {
           <View style={styles.actionButtonsGrid}>
             <TouchableOpacity
               style={styles.exchangeButtonGrid}
+              accessibilityRole="button"
+              accessibilityLabel={`Exchange ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openExchangeModal(item);
@@ -373,12 +551,14 @@ export default function CarListScreen({ navigation }) {
 
             <TouchableOpacity
               style={styles.sellButtonGrid}
+              accessibilityRole="button"
+              accessibilityLabel={`Sell ${carName(item)}`}
               onPress={(e) => {
                 e.stopPropagation();
                 openSellModal(item);
               }}
             >
-              <Text style={styles.sellButtonTextGrid}>SELL</Text>
+              <Text style={styles.sellButtonTextGrid}>Sell</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -393,7 +573,7 @@ export default function CarListScreen({ navigation }) {
           {/* Total Value Card */}
           <View style={styles.totalCard}>
             <View style={styles.totalCardIcon}>
-              <MaterialCommunityIcons name="car" size={30} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="car" size={30} color={theme.onAccent} />
             </View>
             <View style={styles.totalCardContent}>
               <Text style={styles.totalLabel}>Total In-Stock Value</Text>
@@ -402,11 +582,30 @@ export default function CarListScreen({ navigation }) {
             </View>
           </View>
 
+          {/* Search and sort */}
+          {cars.length > 0 && (
+            <SearchSortBar
+              query={query}
+              onChangeQuery={setQuery}
+              sortLabel={SORTS[sortIndex].label}
+              onCycleSort={() => setSortIndex((i) => (i + 1) % SORTS.length)}
+            />
+          )}
+
           {/* Layout Toggle */}
           <LayoutToggle layoutMode={layoutMode} onChangeLayout={changeLayout} />
 
           {/* Car List */}
-          {cars.length === 0 ? (
+          {loadError ? (
+            <EmptyState
+              icon="alert-circle-outline"
+              title="Couldn't load your cars"
+              subtitle="Your cars are safe. Something went wrong while reading them."
+              buttonText="Try again"
+              buttonIcon="refresh"
+              onButtonPress={loadCars}
+            />
+          ) : cars.length === 0 ? (
             <EmptyState
               icon="car"
               title="No cars in stock"
@@ -414,9 +613,19 @@ export default function CarListScreen({ navigation }) {
               buttonText="Add First Car"
               onButtonPress={() => navigation.navigate('AddTab')}
             />
+          ) : visibleCars.length === 0 ? (
+            <EmptyState
+              icon="magnify"
+              title="No cars match your search"
+              subtitle={`Nothing in stock matches "${query}".`}
+              buttonText="Clear search"
+              buttonIcon="close"
+              onButtonPress={() => setQuery('')}
+            />
           ) : (
             <FlatList
-              data={cars}
+              data={visibleCars}
+              keyboardShouldPersistTaps="handled"
               renderItem={layoutMode === 'full' ? renderFullCard : layoutMode === 'compact' ? renderCompactCard : renderGridCard}
               keyExtractor={item => item.id.toString()}
               contentContainerStyle={styles.listContent}
@@ -435,7 +644,7 @@ export default function CarListScreen({ navigation }) {
           >
             <View style={styles.modalOverlay}>
               <View style={styles.modalContent}>
-                <MaterialCommunityIcons name="cash" size={46} color={theme.primaryAccent} style={{ alignSelf: 'center', marginBottom: 16 }} />
+                <MaterialCommunityIcons name="cash" size={46} color={theme.accentText} style={{ alignSelf: 'center', marginBottom: 16 }} />
                 <Text style={styles.modalTitle}>Sell Car</Text>
                 <Text style={styles.modalSubtitle}>
                   {selectedCar?.plate_number || selectedCar?.model_name}
@@ -455,20 +664,24 @@ export default function CarListScreen({ navigation }) {
                     placeholder="Enter selling price"
                     placeholderTextColor={theme.textSecondary}
                     value={soldPrice}
-                    onChangeText={setSoldPrice}
+                    onChangeText={(v) => { setSoldPrice(v); setSellError(''); }}
                     keyboardType="numeric"
                   />
                 </View>
 
-                {soldPrice && (
+                {sellError ? (
+                  <Text style={{ color: theme.loss, fontSize: 13, marginBottom: 12 }}>{sellError}</Text>
+                ) : null}
+
+                {validatePrice(soldPrice) != null && (
                   <View style={[styles.profitPreview, {
-                    backgroundColor: (parseInt(soldPrice) - (selectedCar?.purchase_price || 0)) >= 0
+                    backgroundColor: (validatePrice(soldPrice) - (selectedCar?.purchase_price || 0)) >= 0
                       ? theme.successButton
                       : theme.dangerButton
                   }]}>
                     <Text style={styles.profitPreviewText}>
-                      {(parseInt(soldPrice) - (selectedCar?.purchase_price || 0)) >= 0 ? 'Profit' : 'Loss'}:
-                      {' '}₹{Math.abs(parseInt(soldPrice) - (selectedCar?.purchase_price || 0)).toLocaleString()}
+                      {(validatePrice(soldPrice) - (selectedCar?.purchase_price || 0)) >= 0 ? 'Profit' : 'Loss'}:
+                      {' '}₹{Math.abs(validatePrice(soldPrice) - (selectedCar?.purchase_price || 0)).toLocaleString()}
                     </Text>
                   </View>
                 )}
@@ -507,7 +720,7 @@ export default function CarListScreen({ navigation }) {
                 <View style={[styles.modalContent, styles.exchangeModalContent]}>
                   <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                     <View style={{ alignItems: 'center', marginBottom: 10 }}>
-                      <MaterialCommunityIcons name="swap-horizontal" size={46} color={theme.primaryAccent} style={{ marginBottom: 16 }} />
+                      <MaterialCommunityIcons name="swap-horizontal" size={46} color={theme.accentText} style={{ marginBottom: 16 }} />
                       <Text style={styles.modalTitle}>Exchange Car</Text>
                     </View>
 
@@ -519,7 +732,7 @@ export default function CarListScreen({ navigation }) {
                         {selectedCar?.model_name && selectedCar?.plate_number ? ` — ${selectedCar.model_name}` : ''}
                       </Text>
                       <View style={styles.oldCarPriceRow}>
-                        <MaterialCommunityIcons name="cash" size={16} color={theme.primaryAccent} />
+                        <MaterialCommunityIcons name="cash" size={16} color={theme.accentText} />
                         <Text style={styles.oldCarPrice}>
                           Value: ₹{selectedCar?.purchase_price?.toLocaleString() || '0'}
                         </Text>
@@ -534,11 +747,11 @@ export default function CarListScreen({ navigation }) {
                     )}
 
                     <View style={styles.photoButtonsSmall}>
-                      <TouchableOpacity style={styles.photoButtonSmall} onPress={takeExchangePhoto}>
-                        <MaterialCommunityIcons name="camera" size={24} color={theme.textPrimary} />
+                      <TouchableOpacity style={styles.photoButtonSmall} onPress={takeExchangePhoto} accessibilityRole="button" accessibilityLabel="Take a photo with the camera">
+                        <MaterialCommunityIcons name="camera" size={24} color={theme.onAccent} />
                       </TouchableOpacity>
-                      <TouchableOpacity style={styles.photoButtonSmall} onPress={pickExchangeImage}>
-                        <MaterialCommunityIcons name="image-multiple" size={24} color={theme.textPrimary} />
+                      <TouchableOpacity style={styles.photoButtonSmall} onPress={pickExchangeImage} accessibilityRole="button" accessibilityLabel="Choose a photo from the gallery">
+                        <MaterialCommunityIcons name="image-multiple" size={24} color={theme.onAccent} />
                       </TouchableOpacity>
                     </View>
 
@@ -547,39 +760,48 @@ export default function CarListScreen({ navigation }) {
                       {allFields.filter(f => f.id !== 'purchase_price').map((field) => {
                         if (field.id === 'plate_number') {
                           return (
-                            <TextInput
-                              key={field.id}
-                              style={styles.exchangeInput}
-                              placeholder={`New Car ${field.label}`}
-                              placeholderTextColor={theme.textSecondary}
-                              value={exchangePlateNumber}
-                              onChangeText={setExchangePlateNumber}
-                            />
+                            <React.Fragment key={field.id}>
+                              <TextInput
+                                style={styles.exchangeInput}
+                                placeholder={`New Car ${field.label}`}
+                                placeholderTextColor={theme.textSecondary}
+                                value={exchangePlateNumber}
+                                onChangeText={(v) => { setExchangePlateNumber(v); setExchangeErrors((p) => ({ ...p, vehicle: undefined })); }}
+                                autoCapitalize="characters"
+                                autoCorrect={false}
+                              />
+                              {exchangeErrors.vehicle ? <Text style={exchangeErrorStyle}>{exchangeErrors.vehicle}</Text> : null}
+                            </React.Fragment>
                           );
                         }
                         if (field.id === 'model_name') {
                           return (
-                            <TextInput
-                              key={field.id}
-                              style={styles.exchangeInput}
-                              placeholder={`New Car ${field.label}`}
-                              placeholderTextColor={theme.textSecondary}
-                              value={exchangeModelName}
-                              onChangeText={setExchangeModelName}
-                            />
+                            <React.Fragment key={field.id}>
+                              <TextInput
+                                style={styles.exchangeInput}
+                                placeholder={`New Car ${field.label}`}
+                                placeholderTextColor={theme.textSecondary}
+                                value={exchangeModelName}
+                                onChangeText={(v) => { setExchangeModelName(v); setExchangeErrors((p) => ({ ...p, vehicle: undefined })); }}
+                              />
+                              {exchangeErrors.vehicle ? <Text style={exchangeErrorStyle}>{exchangeErrors.vehicle}</Text> : null}
+                            </React.Fragment>
                           );
                         }
                         if (field.id === 'year') {
                           return (
-                            <TextInput
-                              key={field.id}
-                              style={styles.exchangeInput}
-                              placeholder={field.label}
-                              placeholderTextColor={theme.textSecondary}
-                              value={exchangeYear}
-                              onChangeText={setExchangeYear}
-                              keyboardType="numeric"
-                            />
+                            <React.Fragment key={field.id}>
+                              <TextInput
+                                style={styles.exchangeInput}
+                                placeholder={field.label}
+                                placeholderTextColor={theme.textSecondary}
+                                value={exchangeYear}
+                                onChangeText={(v) => { setExchangeYear(v); setExchangeErrors((p) => ({ ...p, year: undefined })); }}
+                                keyboardType="numeric"
+                                maxLength={4}
+                              />
+                              {exchangeErrors.year ? <Text style={exchangeErrorStyle}>{exchangeErrors.year}</Text> : null}
+                            </React.Fragment>
                           );
                         }
                         if (field.id === 'ownership') {
@@ -590,10 +812,14 @@ export default function CarListScreen({ navigation }) {
                                 {['1st', '2nd', '3rd', '4+'].map((option) => (
                                   <TouchableOpacity
                                     key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: exchangeOwnership === option }}
+                            accessibilityLabel={`Owner: ${option}`}
                                     style={[{
                                       flex: 1,
                                       backgroundColor: exchangeOwnership === option ? theme.primaryAccent : theme.primaryBg,
-                                      paddingVertical: 10,
+                                      minHeight: 48,
+                                      justifyContent: 'center',
                                       borderRadius: 10,
                                       alignItems: 'center',
                                       borderWidth: 1,
@@ -602,7 +828,7 @@ export default function CarListScreen({ navigation }) {
                                     onPress={() => setExchangeOwnership(option)}
                                   >
                                     <Text style={{
-                                      color: theme.textPrimary,
+                                      color: exchangeOwnership === option ? theme.onAccent : theme.textPrimary,
                                       fontWeight: exchangeOwnership === option ? 'bold' : 'normal',
                                       fontSize: 14,
                                     }}>{option}</Text>
@@ -620,10 +846,14 @@ export default function CarListScreen({ navigation }) {
                                 {['Yes', 'No'].map((option) => (
                                   <TouchableOpacity
                                     key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: exchangeLoan === option }}
+                            accessibilityLabel={`Loan: ${option}`}
                                     style={[{
                                       flex: 1,
                                       backgroundColor: exchangeLoan === option ? theme.primaryAccent : theme.primaryBg,
-                                      paddingVertical: 10,
+                                      minHeight: 48,
+                                      justifyContent: 'center',
                                       borderRadius: 10,
                                       alignItems: 'center',
                                       borderWidth: 1,
@@ -632,7 +862,7 @@ export default function CarListScreen({ navigation }) {
                                     onPress={() => setExchangeLoan(option)}
                                   >
                                     <Text style={{
-                                      color: theme.textPrimary,
+                                      color: exchangeLoan === option ? theme.onAccent : theme.textPrimary,
                                       fontWeight: exchangeLoan === option ? 'bold' : 'normal',
                                       fontSize: 14,
                                     }}>{option}</Text>
@@ -667,9 +897,10 @@ export default function CarListScreen({ navigation }) {
                             placeholder="Enter purchase price"
                             placeholderTextColor={theme.textSecondary}
                             value={exchangePrice}
-                            onChangeText={setExchangePrice}
+                            onChangeText={(v) => { setExchangePrice(v); setExchangeErrors((p) => ({ ...p, price: undefined })); }}
                             keyboardType="numeric"
                           />
+                          {exchangeErrors.price ? <Text style={exchangeErrorStyle}>{exchangeErrors.price}</Text> : null}
                         </View>
                       )}
                     </View>

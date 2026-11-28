@@ -82,6 +82,7 @@ export default function IconButton({
       onPress={onPress}
       disabled={disabled}
       activeOpacity={0.7}
+      accessibilityRole="button"
       {...props}
     >
       <MaterialCommunityIcons

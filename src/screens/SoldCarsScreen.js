@@ -11,9 +11,13 @@ import { createSharedStyles } from '../styles/sharedStyles';
 import { createSoldCarsStyles } from '../styles/soldCarsStyles';
 import { validatePrice } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
+import { useToast } from '../components/Toast';
+import SearchSortBar from '../components/SearchSortBar';
+import { matchesQuery } from '../utils/helpers';
 
 export default function SoldCarsScreen({ navigation }) {
   const { theme } = useTheme();
+  const toast = useToast();
   const styles = useMemo(() => ({ ...createSharedStyles(theme), ...createSoldCarsStyles(theme) }), [theme]);
 
   const [soldCars, setSoldCars] = useState([]);
@@ -24,11 +28,14 @@ export default function SoldCarsScreen({ navigation }) {
   const [newSoldPrice, setNewSoldPrice] = useState('');
   const [actionMenuVisible, setActionMenuVisible] = useState(false);
   const [layoutMode, changeLayout] = useLayoutMode('sold_cars_layout');
+  const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState('');
+  const [sortIndex, setSortIndex] = useState(0);
 
   const loadSoldCars = () => {
     try {
       const cars = db.getAllSync(
-        `SELECT * FROM cars WHERE status IN ('SOLD', 'EXCHANGED') ORDER BY created_at DESC`
+        `SELECT * FROM cars WHERE status IN ('SOLD', 'EXCHANGED') ORDER BY COALESCE(sold_at, created_at) DESC`
       );
       setSoldCars(cars);
 
@@ -40,7 +47,9 @@ export default function SoldCarsScreen({ navigation }) {
 
       setTotalRevenue(totals?.revenue || 0);
       setTotalProfit(totals?.profit || 0);
+      setLoadError(false);
     } catch (error) {
+      setLoadError(true);
     }
   };
 
@@ -53,6 +62,44 @@ export default function SoldCarsScreen({ navigation }) {
     setSelectedCar(car);
     setActionMenuVisible(true);
   };
+
+  // One sentence a screen reader can read for a whole sold-car card
+  const describeSold = (c) => {
+    const name = c.plate_number || c.model_name || 'Unknown car';
+    if (c.status === 'EXCHANGED') return `${name}, exchanged`;
+    const profit = (c.sold_price || 0) - (c.purchase_price || 0);
+    return `${name}, sold for ₹${(c.sold_price || 0).toLocaleString()}, ${profit >= 0 ? 'profit' : 'loss'} of ₹${Math.abs(profit).toLocaleString()}`;
+  };
+
+  const openCarDetail = (car) => {
+    navigation.navigate('CarDetail', { car, onRefresh: loadSoldCars });
+  };
+
+  // Always-visible button for Edit price, Bring back and Delete
+  const renderMoreButton = (item) => (
+    <TouchableOpacity
+      style={{
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: theme.cardBg,
+        borderWidth: 1,
+        borderColor: theme.border,
+        justifyContent: 'center',
+        alignItems: 'center',
+        zIndex: 2,
+      }}
+      onPress={() => openActionMenu(item)}
+      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+      accessibilityRole="button"
+      accessibilityLabel={`More actions for ${item.plate_number || item.model_name || 'this car'}`}
+    >
+      <MaterialCommunityIcons name="dots-vertical" size={22} color={theme.textPrimary} />
+    </TouchableOpacity>
+  );
 
   const openEditModal = () => {
     setNewSoldPrice(selectedCar?.sold_price?.toString() || '');
@@ -73,14 +120,27 @@ export default function SoldCarsScreen({ navigation }) {
     }
 
     try {
+      const carId = selectedCar.id;
+      const oldPrice = selectedCar.sold_price;
       db.runSync(
         `UPDATE cars SET sold_price = ? WHERE id = ?`,
-        [cleanPrice, selectedCar.id]
+        [cleanPrice, carId]
       );
 
-      Alert.alert('Success', 'Sale price updated successfully!');
       setEditModalVisible(false);
       loadSoldCars();
+      toast.show({
+        message: `Sale price changed to ₹${cleanPrice.toLocaleString()}`,
+        actionLabel: 'Undo',
+        onAction: () => {
+          try {
+            db.runSync(`UPDATE cars SET sold_price = ? WHERE id = ?`, [oldPrice, carId]);
+            loadSoldCars();
+          } catch (error) {
+            Alert.alert('Error', 'Could not undo. Please edit the price again.');
+          }
+        },
+      });
     } catch (error) {
       Alert.alert('Error', 'Failed to update price. Please try again.');
     }
@@ -96,14 +156,29 @@ export default function SoldCarsScreen({ navigation }) {
           text: 'Confirm',
           onPress: () => {
             try {
+              const { id, status, sold_price, sold_at } = selectedCar;
               db.runSync(
                 `UPDATE cars SET status = 'IN', sold_price = NULL, sold_at = NULL WHERE id = ?`,
-                [selectedCar.id]
+                [id]
               );
 
-              Alert.alert('Success', 'Car moved back to stock!');
               setActionMenuVisible(false);
               loadSoldCars();
+              toast.show({
+                message: 'Car moved back to stock',
+                actionLabel: 'Undo',
+                onAction: () => {
+                  try {
+                    db.runSync(
+                      `UPDATE cars SET status = ?, sold_price = ?, sold_at = ? WHERE id = ?`,
+                      [status, sold_price, sold_at, id]
+                    );
+                    loadSoldCars();
+                  } catch (error) {
+                    Alert.alert('Error', 'Could not undo. Please sell the car again from the Cars tab.');
+                  }
+                },
+              });
             } catch (error) {
               Alert.alert('Error', 'Failed to move car. Please try again.');
             }
@@ -125,9 +200,9 @@ export default function SoldCarsScreen({ navigation }) {
           onPress: () => {
             try {
               db.runSync(`DELETE FROM cars WHERE id = ?`, [selectedCar.id]);
-              Alert.alert('Success', 'Car deleted successfully!');
               setActionMenuVisible(false);
               loadSoldCars();
+              toast.show({ message: 'Car deleted' });
             } catch (error) {
               Alert.alert('Error', 'Failed to delete car. Please try again.');
             }
@@ -146,7 +221,13 @@ export default function SoldCarsScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardFull}
-        onPress={() => openActionMenu(item)}
+        accessibilityRole="button"
+        accessibilityLabel={describeSold(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[{ name: 'more', label: 'More actions' }]}
+        onAccessibilityAction={() => openActionMenu(item)}
+        onPress={() => openCarDetail(item)}
+        onLongPress={() => openActionMenu(item)}
         activeOpacity={0.7}
       >
         <View style={styles.imageContainer}>
@@ -159,7 +240,7 @@ export default function SoldCarsScreen({ navigation }) {
           )}
           {isExchanged && (
             <View style={styles.exchangeTag}>
-              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.onAccent} />
               <Text style={styles.exchangeTagText}>Exchanged</Text>
             </View>
           )}
@@ -198,8 +279,8 @@ export default function SoldCarsScreen({ navigation }) {
             )}
             {item.created_at && item.sold_at && (
               <View style={[styles.metaBadge, { backgroundColor: theme.primaryAccent }]}>
-                <MaterialCommunityIcons name="timer-outline" size={13} color={theme.textPrimary} />
-                <Text style={[styles.metaBadgeText, { color: theme.textPrimary }]}>
+                <MaterialCommunityIcons name="timer-outline" size={13} color={theme.onAccent} />
+                <Text style={[styles.metaBadgeText, { color: theme.onAccent }]}>
                   {getDaysInStock(item.created_at, item.sold_at)} days
                 </Text>
               </View>
@@ -208,7 +289,7 @@ export default function SoldCarsScreen({ navigation }) {
 
           {isExchanged ? (
             <View style={styles.exchangeInfoBadge}>
-              <MaterialCommunityIcons name="swap-horizontal" size={14} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="swap-horizontal" size={14} color={theme.onAccent} />
               <Text style={styles.exchangeInfoText}>Exchanged — No Revenue</Text>
             </View>
           ) : (
@@ -233,8 +314,8 @@ export default function SoldCarsScreen({ navigation }) {
                 </View>
               </View>
 
-              <View style={[styles.profitBadge, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
-                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={14} color={theme.textPrimary} />
+              <View style={[styles.profitBadge, { backgroundColor: isProfit ? theme.profitFill : theme.lossFill }]}>
+                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={14} color="#FFFFFF" />
                 <Text style={styles.profitText}>
                   {isProfit ? 'Profit' : 'Loss'}: {isProfit ? '+' : ''}₹{profit.toLocaleString()}
                 </Text>
@@ -242,6 +323,7 @@ export default function SoldCarsScreen({ navigation }) {
             </>
           )}
         </View>
+        {renderMoreButton(item)}
       </TouchableOpacity>
     );
   };
@@ -255,7 +337,13 @@ export default function SoldCarsScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardCompact}
-        onPress={() => openActionMenu(item)}
+        accessibilityRole="button"
+        accessibilityLabel={describeSold(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[{ name: 'more', label: 'More actions' }]}
+        onAccessibilityAction={() => openActionMenu(item)}
+        onPress={() => openCarDetail(item)}
+        onLongPress={() => openActionMenu(item)}
         activeOpacity={0.7}
       >
         {item.image_uri ? (
@@ -267,7 +355,7 @@ export default function SoldCarsScreen({ navigation }) {
         )}
 
         <View style={styles.carDetailsCompact}>
-          <Text style={styles.carTitleCompact} numberOfLines={1}>
+          <Text style={[styles.carTitleCompact, { marginRight: 40 }]} numberOfLines={1}>
             {item.plate_number || item.model_name || 'Unknown Car'}
           </Text>
           {item.model_name && item.plate_number && (
@@ -276,7 +364,7 @@ export default function SoldCarsScreen({ navigation }) {
 
           {isExchanged ? (
             <View style={styles.exchangeTagCompact}>
-              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="swap-horizontal" size={12} color={theme.onAccent} />
               <Text style={styles.exchangeTagTextCompact}>Exchanged</Text>
             </View>
           ) : (
@@ -291,8 +379,8 @@ export default function SoldCarsScreen({ navigation }) {
                 </Text>
               </View>
 
-              <View style={[styles.profitBadgeCompact, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
-                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={12} color={theme.textPrimary} />
+              <View style={[styles.profitBadgeCompact, { backgroundColor: isProfit ? theme.profitFill : theme.lossFill }]}>
+                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={12} color="#FFFFFF" />
                 <Text style={styles.profitTextCompact}>
                   {isProfit ? '+' : ''}₹{profit.toLocaleString()}
                 </Text>
@@ -300,6 +388,7 @@ export default function SoldCarsScreen({ navigation }) {
             </>
           )}
         </View>
+        {renderMoreButton(item)}
       </TouchableOpacity>
     );
   };
@@ -313,7 +402,13 @@ export default function SoldCarsScreen({ navigation }) {
     return (
       <TouchableOpacity
         style={styles.carCardGrid}
-        onPress={() => openActionMenu(item)}
+        accessibilityRole="button"
+        accessibilityLabel={describeSold(item)}
+        accessibilityHint="Opens the car details"
+        accessibilityActions={[{ name: 'more', label: 'More actions' }]}
+        onAccessibilityAction={() => openActionMenu(item)}
+        onPress={() => openCarDetail(item)}
+        onLongPress={() => openActionMenu(item)}
         activeOpacity={0.7}
       >
         {item.image_uri ? (
@@ -331,7 +426,7 @@ export default function SoldCarsScreen({ navigation }) {
 
           {isExchanged ? (
             <View style={styles.exchangeTagGrid}>
-              <MaterialCommunityIcons name="swap-horizontal" size={10} color={theme.textPrimary} />
+              <MaterialCommunityIcons name="swap-horizontal" size={10} color={theme.onAccent} />
               <Text style={styles.exchangeTagTextGrid}>Exchanged</Text>
             </View>
           ) : (
@@ -340,8 +435,8 @@ export default function SoldCarsScreen({ navigation }) {
                 ₹{item.sold_price ? item.sold_price.toLocaleString() : '0'}
               </Text>
 
-              <View style={[styles.profitBadgeGrid, { backgroundColor: isProfit ? theme.profit : theme.loss }]}>
-                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={11} color={theme.textPrimary} />
+              <View style={[styles.profitBadgeGrid, { backgroundColor: isProfit ? theme.profitFill : theme.lossFill }]}>
+                <MaterialCommunityIcons name={isProfit ? 'trending-up' : 'trending-down'} size={11} color="#FFFFFF" />
                 <Text style={styles.profitTextGrid}>
                   {isProfit ? '+' : ''}₹{profit.toLocaleString()}
                 </Text>
@@ -349,9 +444,26 @@ export default function SoldCarsScreen({ navigation }) {
             </>
           )}
         </View>
+        {renderMoreButton(item)}
       </TouchableOpacity>
     );
   };
+
+  // Search and sort
+  const saleProfit = (c) => (c.status === 'EXCHANGED' ? 0 : (c.sold_price || 0) - (c.purchase_price || 0));
+  const SORTS = [
+    { label: 'Recently sold', compare: (a, b) => new Date(b.sold_at || b.created_at) - new Date(a.sold_at || a.created_at) },
+    { label: 'Highest profit', compare: (a, b) => saleProfit(b) - saleProfit(a) },
+    { label: 'Lowest profit', compare: (a, b) => saleProfit(a) - saleProfit(b) },
+    { label: 'Sold price: high to low', compare: (a, b) => (b.sold_price || 0) - (a.sold_price || 0) },
+  ];
+  const visibleSoldCars = useMemo(
+    () => soldCars.filter((c) => matchesQuery(c, query)).sort(SORTS[sortIndex].compare),
+    [soldCars, query, sortIndex]
+  );
+
+  // Exchanges are not sales, so they are left out of the sale counts and averages
+  const soldCount = soldCars.filter((c) => c.status === 'SOLD').length;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.primaryBg }} edges={['top']}>
@@ -361,7 +473,7 @@ export default function SoldCarsScreen({ navigation }) {
           <View style={styles.summaryContainer}>
             <View style={styles.summaryCard}>
               <View style={styles.summaryCardIcon}>
-                <MaterialCommunityIcons name="cash" size={24} color={theme.textPrimary} />
+                <MaterialCommunityIcons name="cash" size={24} color={theme.onAccent} />
               </View>
               <Text style={styles.summaryLabel}>Total Revenue</Text>
               <Text style={styles.summaryValue}>₹{totalRevenue.toLocaleString()}</Text>
@@ -371,10 +483,10 @@ export default function SoldCarsScreen({ navigation }) {
               backgroundColor: totalProfit >= 0 ? theme.successButton : theme.dangerButton
             }]}>
               <View style={styles.summaryCardIcon}>
-                <MaterialCommunityIcons name={totalProfit >= 0 ? 'trending-up' : 'trending-down'} size={24} color={theme.textPrimary} />
+                <MaterialCommunityIcons name={totalProfit >= 0 ? 'trending-up' : 'trending-down'} size={24} color="#FFFFFF" />
               </View>
-              <Text style={styles.summaryLabel}>Total Profit</Text>
-              <Text style={styles.summaryValue}>
+              <Text style={[styles.summaryLabel, { color: '#FFFFFF' }]}>Profit from Sales</Text>
+              <Text style={[styles.summaryValue, { color: '#FFFFFF' }]}>
                 {totalProfit >= 0 ? '+' : ''}₹{totalProfit.toLocaleString()}
               </Text>
             </View>
@@ -383,40 +495,69 @@ export default function SoldCarsScreen({ navigation }) {
           {/* Stats Bar */}
           <View style={styles.statsBar}>
             <View style={styles.statItem}>
-              <Text style={styles.statValue}>{soldCars.length}</Text>
+              <Text style={styles.statValue}>{soldCount}</Text>
               <Text style={styles.statLabel}>Cars Sold</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
               <Text style={styles.statValue}>
-                ₹{soldCars.length > 0 ? formatNumber(Math.round(totalRevenue / soldCars.length)) : '0'}
+                ₹{soldCount > 0 ? formatNumber(Math.round(totalRevenue / soldCount)) : '0'}
               </Text>
               <Text style={styles.statLabel}>Avg. Sale Price</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
               <Text style={styles.statValue}>
-                ₹{soldCars.length > 0 ? formatNumber(Math.round(totalProfit / soldCars.length)) : '0'}
+                ₹{soldCount > 0 ? formatNumber(Math.round(totalProfit / soldCount)) : '0'}
               </Text>
               <Text style={styles.statLabel}>Avg. Profit</Text>
             </View>
           </View>
 
+          {/* Search and sort */}
+          {soldCars.length > 0 && (
+            <SearchSortBar
+              query={query}
+              onChangeQuery={setQuery}
+              sortLabel={SORTS[sortIndex].label}
+              onCycleSort={() => setSortIndex((i) => (i + 1) % SORTS.length)}
+            />
+          )}
+
           {/* Layout Toggle */}
           <LayoutToggle layoutMode={layoutMode} onChangeLayout={changeLayout} />
 
           {/* Sold Cars List */}
-          {soldCars.length === 0 ? (
+          {loadError ? (
+            <EmptyState
+              icon="alert-circle-outline"
+              title="Couldn't load sold cars"
+              subtitle="Your cars are safe. Something went wrong while reading them."
+              buttonText="Try again"
+              buttonIcon="refresh"
+              onButtonPress={loadSoldCars}
+            />
+          ) : soldCars.length === 0 ? (
             <EmptyState
               icon="chart-bar"
               title="No cars sold yet"
               subtitle="Sell your first car to see it here"
               buttonText="View In-Stock Cars"
-              onButtonPress={() => navigation.navigate('Cars')}
+              onButtonPress={() => navigation.navigate('CarsTab')}
+            />
+          ) : visibleSoldCars.length === 0 ? (
+            <EmptyState
+              icon="magnify"
+              title="No cars match your search"
+              subtitle={`Nothing sold matches "${query}".`}
+              buttonText="Clear search"
+              buttonIcon="close"
+              onButtonPress={() => setQuery('')}
             />
           ) : (
             <FlatList
-              data={soldCars}
+              data={visibleSoldCars}
+              keyboardShouldPersistTaps="handled"
               renderItem={layoutMode === 'full' ? renderFullCard : layoutMode === 'compact' ? renderCompactCard : renderGridCard}
               keyExtractor={item => item.id.toString()}
               contentContainerStyle={styles.listContent}
@@ -463,7 +604,7 @@ export default function SoldCarsScreen({ navigation }) {
                   style={[styles.actionMenuItem, styles.actionMenuItemDanger]}
                   onPress={deleteCar}
                 >
-                  <MaterialCommunityIcons name="delete" size={24} color={theme.dangerButton} style={{ marginRight: 15 }} />
+                  <MaterialCommunityIcons name="delete" size={24} color={theme.loss} style={{ marginRight: 15 }} />
                   <Text style={[styles.actionMenuText, styles.actionMenuTextDanger]}>Delete Car</Text>
                 </TouchableOpacity>
 
@@ -486,7 +627,7 @@ export default function SoldCarsScreen({ navigation }) {
           >
             <View style={styles.modalOverlay}>
               <View style={styles.editModalContent}>
-                <MaterialCommunityIcons name="pencil" size={46} color={theme.primaryAccent} style={{ alignSelf: 'center', marginBottom: 16 }} />
+                <MaterialCommunityIcons name="pencil" size={46} color={theme.accentText} style={{ alignSelf: 'center', marginBottom: 16 }} />
                 <Text style={styles.modalTitle}>Edit Sale Price</Text>
                 <Text style={styles.modalSubtitle}>
                   {selectedCar?.plate_number || selectedCar?.model_name}

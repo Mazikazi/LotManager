@@ -75,3 +75,39 @@ export const safeJsonParse = (jsonString, fallback = null) => {
         return fallback;
     }
 };
+
+/**
+ * Check the main car fields before saving (used by Add Car and Exchange).
+ * A car needs a plate number or a model name, and a purchase price above zero.
+ * A year is optional, but if something is typed it must be a real year.
+ * Fields the user switched off in Settings are not checked: pass them in `enabled`.
+ * Returns an object of error messages. An empty object means everything is fine.
+ */
+export const validateCarInput = ({
+    plate,
+    model,
+    year,
+    price,
+    enabled = { plate: true, model: true, year: true, price: true },
+}) => {
+    const errors = {};
+    if (
+        (enabled.plate || enabled.model) &&
+        sanitizeString(plate) == null &&
+        sanitizeString(model) == null
+    ) {
+        errors.vehicle = enabled.plate && enabled.model
+            ? 'Enter a plate number or a model name'
+            : enabled.plate ? 'Enter a plate number' : 'Enter a model name';
+    }
+    if (enabled.price) {
+        const cleanPrice = validatePrice(price);
+        if (cleanPrice == null || cleanPrice <= 0) {
+            errors.price = 'Enter a purchase price above 0';
+        }
+    }
+    if (enabled.year && sanitizeString(year) != null && validateYear(year) == null) {
+        errors.year = 'Enter a valid year, like 2020';
+    }
+    return errors;
+};

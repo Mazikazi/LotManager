@@ -37,10 +37,11 @@ export default function TabNavigator() {
           paddingTop: 8,
           ...createShadow(theme, 'tabBar'),
         },
+        tabBarAllowFontScaling: false,
         tabBarActiveTintColor: theme.tabBarActive,
         tabBarInactiveTintColor: theme.tabBarInactive,
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: '600',
           marginTop: 4,
         },

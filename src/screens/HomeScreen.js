@@ -21,6 +21,7 @@ export default function HomeScreen({ navigation }) {
     totalProfit: 0,
     totalInvestment: 0,
     exchangeImpact: 0,
+    slowStock: 0,
   });
 
   const loadStats = useCallback(() => {
@@ -42,6 +43,11 @@ export default function HomeScreen({ navigation }) {
         `SELECT SUM(sold_price - purchase_price) as total FROM cars WHERE status = 'EXCHANGED'`
       );
 
+      // Cars that have been in stock for more than 60 days
+      const slow = db.getFirstSync(
+        `SELECT COUNT(*) as count FROM cars WHERE status = 'IN' AND created_at <= datetime('now', '-60 days')`
+      );
+
       const soldProfit = profit?.total || 0;
       const exImpact = exchangeImpact?.total || 0;
 
@@ -53,6 +59,7 @@ export default function HomeScreen({ navigation }) {
         totalProfit: soldProfit + exImpact,
         totalInvestment: investment?.total || 0,
         exchangeImpact: exImpact,
+        slowStock: slow?.count || 0,
       });
     } catch (error) {
     }
@@ -87,6 +94,26 @@ export default function HomeScreen({ navigation }) {
             {/* Header */}
             <Text style={styles.header}>Dashboard</Text>
 
+            {/* Slow stock: the cars that need attention first */}
+            {stats.slowStock > 0 && (
+              <TouchableOpacity
+                style={styles.slowStockCard}
+                onPress={() => navigation.navigate('CarsTab', { sort: 'longest' })}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={`${stats.slowStock} ${stats.slowStock === 1 ? 'car has' : 'cars have'} been in stock for over 60 days. Opens the car list, longest in stock first.`}
+              >
+                <MaterialCommunityIcons name="clock-alert-outline" size={28} color={theme.loss} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.slowStockTitle}>
+                    {stats.slowStock} {stats.slowStock === 1 ? 'car' : 'cars'} unsold for over 60 days
+                  </Text>
+                  <Text style={styles.slowStockHint}>Tap to see the slowest first</Text>
+                </View>
+                <MaterialCommunityIcons name="chevron-right" size={24} color={theme.textSecondary} />
+              </TouchableOpacity>
+            )}
+
             {/* Summary Cards */}
             <View style={styles.summaryRow}>
               <TouchableOpacity
@@ -95,7 +122,7 @@ export default function HomeScreen({ navigation }) {
                 activeOpacity={0.8}
               >
                 <View style={styles.summaryIcon}>
-                  <MaterialCommunityIcons name="car" size={24} color="#FFFFFF" />
+                  <MaterialCommunityIcons name="car" size={24} color={theme.onAccent} />
                 </View>
                 <Text style={styles.summaryLabel}>In Stock</Text>
                 <Text style={styles.summaryValue}>{stats.totalInStock}</Text>
@@ -110,7 +137,7 @@ export default function HomeScreen({ navigation }) {
                 activeOpacity={0.8}
               >
                 <View style={styles.summaryIcon}>
-                  <MaterialCommunityIcons name="cash" size={24} color="#FFFFFF" />
+                  <MaterialCommunityIcons name="cash" size={24} color={theme.onAccent} />
                 </View>
                 <Text style={styles.summaryLabel}>Revenue</Text>
                 <Text style={styles.summaryValue}>
@@ -136,7 +163,7 @@ export default function HomeScreen({ navigation }) {
                 />
               </View>
               <Text style={styles.profitLabel}>
-                {stats.totalProfit >= 0 ? 'Total Profit' : 'Total Loss'}
+                {stats.totalProfit >= 0 ? 'Net Profit' : 'Net Loss'}
               </Text>
               <Text style={styles.profitValue}>
                 {stats.totalProfit >= 0 ? '+' : ''}₹{formatNumber(stats.totalProfit)}
@@ -152,12 +179,12 @@ export default function HomeScreen({ navigation }) {
               <View style={styles.quickStatDivider} />
               <View style={styles.quickStatRow}>
                 <Text style={styles.quickStatLabel}>In Stock</Text>
-                <Text style={[styles.quickStatValue, { color: theme.primaryAccent }]}>{stats.totalInStock}</Text>
+                <Text style={[styles.quickStatValue, { color: theme.accentText }]}>{stats.totalInStock}</Text>
               </View>
               <View style={styles.quickStatDivider} />
               <View style={styles.quickStatRow}>
                 <Text style={styles.quickStatLabel}>Sold</Text>
-                <Text style={[styles.quickStatValue, { color: theme.successButton }]}>{stats.totalSold}</Text>
+                <Text style={[styles.quickStatValue, { color: theme.profit }]}>{stats.totalSold}</Text>
               </View>
             </View>
           </View>
@@ -206,19 +233,19 @@ const createStyles = (theme) =>
       marginBottom: spacing.md,
     },
     summaryLabel: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 13,
       marginBottom: spacing.sm,
       fontWeight: '600',
       opacity: 0.9,
     },
     summaryValue: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 24,
       fontWeight: 'bold',
     },
     summarySubvalue: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 14,
       marginTop: spacing.xs,
       opacity: 0.8,
@@ -250,6 +277,29 @@ const createStyles = (theme) =>
       color: '#FFFFFF',
       fontSize: 32,
       fontWeight: 'bold',
+    },
+    slowStockCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: theme.cardBg,
+      borderRadius: radius.lg,
+      borderLeftWidth: 4,
+      borderLeftColor: theme.lossFill,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+      minHeight: 64,
+      ...createShadow(theme, 'medium'),
+    },
+    slowStockTitle: {
+      fontSize: 16,
+      fontWeight: 'bold',
+      color: theme.textPrimary,
+    },
+    slowStockHint: {
+      fontSize: 13,
+      color: theme.textSecondary,
+      marginTop: 2,
     },
     quickStatsCard: {
       backgroundColor: theme.cardBg,

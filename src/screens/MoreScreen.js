@@ -39,7 +39,7 @@ export default function MoreScreen({ navigation }) {
                                     <MaterialCommunityIcons
                                         name={isDark ? 'weather-night' : 'white-balance-sunny'}
                                         size={22}
-                                        color={theme.primaryAccent}
+                                        color={theme.accentText}
                                     />
                                 </View>
                                 <View style={styles.menuTextContainer}>
@@ -76,7 +76,7 @@ export default function MoreScreen({ navigation }) {
                                                 <MaterialCommunityIcons
                                                     name={item.icon}
                                                     size={22}
-                                                    color={theme.primaryAccent}
+                                                    color={theme.accentText}
                                                 />
                                             </View>
                                             <View style={styles.menuTextContainer}>

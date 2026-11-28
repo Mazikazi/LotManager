@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, TextInput, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, Image } from 'react-native';
+import { View, TextInput, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, Image, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -7,11 +7,13 @@ import { db, saveCustomFieldValue } from '../db/database';
 import { useTheme } from '../utils/ThemeContext';
 import { useCustomFields } from '../utils/useCustomFields';
 import { createShadow, spacing, radius } from '../utils/spacing';
-import { sanitizeString, validateYear, validatePrice } from '../utils/validation';
+import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
+import { useToast } from '../components/Toast';
 
 export default function AddCarScreen({ navigation }) {
   const { theme } = useTheme();
+  const toast = useToast();
   const styles = createStyles(theme);
 
   const [plateNumber, setPlateNumber] = useState('');
@@ -22,6 +24,7 @@ export default function AddCarScreen({ navigation }) {
   const [purchasePrice, setPurchasePrice] = useState('');
   const [imageUri, setImageUri] = useState(null);
   const [customFieldValues, setCustomFieldValues] = useState({});
+  const [errors, setErrors] = useState({});
 
   const { getAllFields, loading } = useCustomFields();
   const allFields = getAllFields();
@@ -74,9 +77,44 @@ export default function AddCarScreen({ navigation }) {
     setPurchasePrice('');
     setImageUri(null);
     setCustomFieldValues({});
+    setErrors({});
+  };
+
+  // Clear one error as soon as the user starts fixing it
+  const clearError = (key) => {
+    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+
+  // Ask first when there is something typed, so one mis-tap does not wipe the form
+  const confirmReset = () => {
+    const hasData =
+      plateNumber || modelName || year || ownership || loan || purchasePrice || imageUri ||
+      Object.values(customFieldValues).some(Boolean);
+    if (!hasData) {
+      resetForm();
+      return;
+    }
+    Alert.alert('Clear the form?', 'Everything you typed will be removed.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: resetForm },
+    ]);
   };
 
   const saveCar = () => {
+    const has = (id) => allFields.some((f) => f.id === id);
+    const found = validateCarInput({
+      plate: plateNumber,
+      model: modelName,
+      year,
+      price: purchasePrice,
+      enabled: { plate: has('plate_number'), model: has('model_name'), year: has('year'), price: has('purchase_price') },
+    });
+    if (Object.keys(found).length > 0) {
+      setErrors(found);
+      return;
+    }
+    setErrors({});
+
     try {
       // Sanitise all inputs before DB write (OWASP M4)
       const cleanPlate = sanitizeString(plateNumber);
@@ -111,9 +149,14 @@ export default function AddCarScreen({ navigation }) {
         }
       });
 
-      Alert.alert('Success', 'Car added successfully!', [
-        { text: 'OK', onPress: () => navigation.goBack() }
-      ]);
+      // Clear the form so a second tap on Save cannot add the same car twice,
+      // then show the stock list where the new car is at the top.
+      resetForm();
+      toast.show({
+        message: `${cleanPlate || cleanModel || 'Car'} added to stock`,
+        duration: 4000,
+      });
+      navigation.navigate('CarsTab');
     } catch (error) {
       Alert.alert('Error', 'Failed to add car. Please try again.');
     }
@@ -130,7 +173,11 @@ export default function AddCarScreen({ navigation }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.primaryBg }} edges={['top']}>
       <GradientBackground>
-        <ScrollView style={styles.container}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+        <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
           <View style={styles.content}>
             <Text style={styles.title}>Add New Car</Text>
             <Text style={styles.subtitle}>Fill in the vehicle details</Text>
@@ -142,6 +189,8 @@ export default function AddCarScreen({ navigation }) {
                 <TouchableOpacity
                   style={styles.removeImageButton}
                   onPress={() => setImageUri(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove photo"
                 >
                   <Text style={styles.removeImageText}>✕</Text>
                 </TouchableOpacity>
@@ -155,12 +204,12 @@ export default function AddCarScreen({ navigation }) {
 
             {/* Photo Buttons */}
             <View style={styles.photoButtons}>
-              <TouchableOpacity style={styles.photoButton} onPress={takePhoto}>
-                <MaterialCommunityIcons name="camera" size={20} color="#FFFFFF" />
+              <TouchableOpacity style={styles.photoButton} onPress={takePhoto} accessibilityRole="button" accessibilityLabel="Take a photo with the camera">
+                <MaterialCommunityIcons name="camera" size={20} color={theme.onAccent} />
                 <Text style={styles.photoButtonText}>Take Photo</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.photoButton} onPress={pickImage}>
-                <MaterialCommunityIcons name="image-multiple" size={20} color="#FFFFFF" />
+              <TouchableOpacity style={styles.photoButton} onPress={pickImage} accessibilityRole="button" accessibilityLabel="Choose a photo from the gallery">
+                <MaterialCommunityIcons name="image-multiple" size={20} color={theme.onAccent} />
                 <Text style={styles.photoButtonText}>Choose Photo</Text>
               </TouchableOpacity>
             </View>
@@ -176,12 +225,15 @@ export default function AddCarScreen({ navigation }) {
                     <View key={field.id} style={styles.inputGroup}>
                       <Text style={styles.inputLabel}>{field.label}</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, errors.vehicle && styles.inputError]}
                         placeholder={`e.g., MH-01-AB-1234`}
                         placeholderTextColor={theme.inputPlaceholder}
                         value={plateNumber}
-                        onChangeText={setPlateNumber}
+                        onChangeText={(v) => { setPlateNumber(v); clearError('vehicle'); }}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
                       />
+                      {errors.vehicle && <Text style={styles.errorText}>{errors.vehicle}</Text>}
                     </View>
                   );
                 }
@@ -191,12 +243,13 @@ export default function AddCarScreen({ navigation }) {
                     <View key={field.id} style={styles.inputGroup}>
                       <Text style={styles.inputLabel}>{field.label}</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, errors.vehicle && styles.inputError]}
                         placeholder={`e.g., Honda City`}
                         placeholderTextColor={theme.inputPlaceholder}
                         value={modelName}
-                        onChangeText={setModelName}
+                        onChangeText={(v) => { setModelName(v); clearError('vehicle'); }}
                       />
+                      {errors.vehicle && <Text style={styles.errorText}>{errors.vehicle}</Text>}
                     </View>
                   );
                 }
@@ -206,13 +259,15 @@ export default function AddCarScreen({ navigation }) {
                     <View key={field.id} style={styles.inputGroup}>
                       <Text style={styles.inputLabel}>{field.label}</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, errors.year && styles.inputError]}
                         placeholder={`e.g., 2020`}
                         placeholderTextColor={theme.inputPlaceholder}
                         value={year}
-                        onChangeText={setYear}
+                        onChangeText={(v) => { setYear(v); clearError('year'); }}
                         keyboardType="numeric"
+                        maxLength={4}
                       />
+                      {errors.year && <Text style={styles.errorText}>{errors.year}</Text>}
                     </View>
                   );
                 }
@@ -225,6 +280,9 @@ export default function AddCarScreen({ navigation }) {
                         {['1st', '2nd', '3rd', '4+'].map((option) => (
                           <TouchableOpacity
                             key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: ownership === option }}
+                            accessibilityLabel={`Owner: ${option}`}
                             style={[
                               styles.optionButton,
                               ownership === option && styles.optionButtonActive
@@ -252,6 +310,9 @@ export default function AddCarScreen({ navigation }) {
                         {['Yes', 'No'].map((option) => (
                           <TouchableOpacity
                             key={option}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: loan === option }}
+                            accessibilityLabel={`Loan: ${option}`}
                             style={[
                               styles.optionButton,
                               loan === option && styles.optionButtonActive
@@ -276,13 +337,14 @@ export default function AddCarScreen({ navigation }) {
                     <View key={field.id} style={styles.inputGroup}>
                       <Text style={styles.inputLabel}>{field.label} (₹)</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, errors.price && styles.inputError]}
                         placeholder={`e.g., 500000`}
                         placeholderTextColor={theme.inputPlaceholder}
                         value={purchasePrice}
-                        onChangeText={setPurchasePrice}
+                        onChangeText={(v) => { setPurchasePrice(v); clearError('price'); }}
                         keyboardType="numeric"
                       />
+                      {errors.price && <Text style={styles.errorText}>{errors.price}</Text>}
                     </View>
                   );
                 }
@@ -314,7 +376,7 @@ export default function AddCarScreen({ navigation }) {
 
             {/* Buttons */}
             <View style={styles.buttonRow}>
-              <TouchableOpacity style={styles.resetButton} onPress={resetForm}>
+              <TouchableOpacity style={styles.resetButton} onPress={confirmReset}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                   <MaterialCommunityIcons name="refresh" size={18} color={theme.textSecondary} />
                   <Text style={styles.resetButtonText}>Reset</Text>
@@ -332,6 +394,7 @@ export default function AddCarScreen({ navigation }) {
             <View style={styles.spacer} />
           </View>
         </ScrollView>
+        </KeyboardAvoidingView>
       </GradientBackground>
     </SafeAreaView>
   );
@@ -381,9 +444,9 @@ const createStyles = (theme) =>
       position: 'absolute',
       top: 10,
       right: 10,
-      width: 35,
-      height: 35,
-      borderRadius: 17.5,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       backgroundColor: theme.dangerButton,
       justifyContent: 'center',
       alignItems: 'center',
@@ -426,7 +489,7 @@ const createStyles = (theme) =>
       ...createShadow(theme, 'small'),
     },
     photoButtonText: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
       fontSize: 16,
       fontWeight: '600',
     },
@@ -460,8 +523,8 @@ const createStyles = (theme) =>
       borderRadius: 6,
     },
     customBadgeText: {
-      color: '#FFFFFF',
-      fontSize: 10,
+      color: theme.onAccent,
+      fontSize: 12,
       fontWeight: 'bold',
     },
     input: {
@@ -470,6 +533,15 @@ const createStyles = (theme) =>
       borderRadius: radius.md,
       fontSize: 16,
       color: theme.textPrimary,
+    },
+    inputError: {
+      borderWidth: 1.5,
+      borderColor: theme.dangerButton,
+    },
+    errorText: {
+      color: theme.loss,
+      fontSize: 13,
+      marginTop: 6,
     },
     buttonGroup: {
       flexDirection: 'row',
@@ -492,7 +564,7 @@ const createStyles = (theme) =>
       fontWeight: '600',
     },
     optionButtonTextActive: {
-      color: '#FFFFFF',
+      color: theme.onAccent,
     },
     buttonRow: {
       flexDirection: 'row',

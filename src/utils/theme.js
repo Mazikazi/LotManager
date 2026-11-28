@@ -16,22 +16,26 @@ export const lightTheme = {
   // Tab Bar
   tabBarBg: '#FFFFFF',
   tabBarActive: '#D4AF37',
-  tabBarInactive: '#A1A1AA',
+  tabBarInactive: '#71717A',
 
   // Accents
   primaryAccent: '#D4AF37',
+  // Gold used as text or icon on a light background (the bright gold is only 2:1 there)
+  accentText: '#8A6D10',
+  // Text on top of a gold fill (white on gold is only 2:1)
+  onAccent: '#1A1A1D',
   primaryAccentLight: '#F5EDCF',
   sellButton: '#C9A227',
   sellButtonLight: '#FEF3C7',
   dangerButton: '#DC2626',
   dangerButtonLight: '#FEE2E2',
-  successButton: '#16A34A',
+  successButton: '#15803D',
   successButtonLight: '#DCFCE7',
 
   // Text
   textPrimary: '#1A1A1D',
   textSecondary: '#6B7280',
-  textTertiary: '#A1A1AA',
+  textTertiary: '#71717A',
 
   // Borders
   border: '#E5E5EA',
@@ -39,11 +43,14 @@ export const lightTheme = {
 
   // Status colors
   statusIn: '#D4AF37',
-  statusSold: '#16A34A',
-  profit: '#16A34A',
+  statusSold: '#15803D',
+  profit: '#15803D',
   profitLight: '#DCFCE7',
   loss: '#DC2626',
   lossLight: '#FEE2E2',
+  // Solid backgrounds that carry white text
+  profitFill: '#15803D',
+  lossFill: '#DC2626',
 
   // Shadows - Modern elevation
   shadow: 'rgba(0, 0, 0, 0.05)',
@@ -58,7 +65,7 @@ export const lightTheme = {
   // Input
   inputBg: '#F0EFE9',
   inputBorder: '#D1D1D6',
-  inputPlaceholder: '#A1A1AA',
+  inputPlaceholder: '#6B6B73',
 };
 
 export const darkTheme = {
@@ -74,22 +81,24 @@ export const darkTheme = {
   // Tab Bar
   tabBarBg: '#1A1A1D',
   tabBarActive: '#D4AF37',
-  tabBarInactive: '#6B6B70',
+  tabBarInactive: '#8E8E93',
 
   // Accents
   primaryAccent: '#D4AF37',
+  accentText: '#D4AF37',
+  onAccent: '#1A1A1D',
   primaryAccentLight: '#2E2A1A',
   sellButton: '#C9A227',
   sellButtonLight: '#2E2A1A',
-  dangerButton: '#EF4444',
+  dangerButton: '#DC2626',
   dangerButtonLight: '#3B1111',
-  successButton: '#22C55E',
+  successButton: '#15803D',
   successButtonLight: '#0A3D1F',
 
   // Text
   textPrimary: '#FFFFFF',
   textSecondary: '#A1A1AA',
-  textTertiary: '#6B6B70',
+  textTertiary: '#8E8E93',
 
   // Borders
   border: '#2A2A2E',
@@ -102,6 +111,9 @@ export const darkTheme = {
   profitLight: '#0A3D1F',
   loss: '#EF4444',
   lossLight: '#3B1111',
+  // Solid backgrounds that carry white text (the bright green and red are for text and icons)
+  profitFill: '#15803D',
+  lossFill: '#DC2626',
 
   // Shadows - Modern elevation
   shadow: 'rgba(0, 0, 0, 0.3)',
@@ -116,7 +128,7 @@ export const darkTheme = {
   // Input
   inputBg: '#1C1C1F',
   inputBorder: '#2A2A2E',
-  inputPlaceholder: '#6B6B70',
+  inputPlaceholder: '#8E8E93',
 };
 
 // Default export for backward compatibility (dark theme)

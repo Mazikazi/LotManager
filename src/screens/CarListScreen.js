@@ -9,7 +9,8 @@ import { useCustomFields } from '../utils/useCustomFields';
 import LayoutToggle, { useLayoutMode } from '../components/LayoutToggle';
 import EmptyState from '../components/EmptyState';
 import { createSharedStyles } from '../styles/sharedStyles';
-import { getStockAge } from '../utils/helpers';
+import { getStockAge, matchesQuery } from '../utils/helpers';
+import SearchSortBar from '../components/SearchSortBar';
 import { createCarListStyles } from '../styles/carListStyles';
 import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
@@ -28,6 +29,8 @@ export default function CarListScreen({ navigation }) {
   const [exchangeModalVisible, setExchangeModalVisible] = useState(false);
   const [layoutMode, changeLayout] = useLayoutMode('car_list_layout');
   const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState('');
+  const [sortIndex, setSortIndex] = useState(0);
   const [sellError, setSellError] = useState('');
   const [exchangeErrors, setExchangeErrors] = useState({});
 
@@ -292,6 +295,18 @@ export default function CarListScreen({ navigation }) {
     );
   };
 
+  // Search and sort. Sorting by days in stock puts the slowest cars first.
+  const SORTS = [
+    { label: 'Newest first', compare: (a, b) => new Date(b.created_at) - new Date(a.created_at) },
+    { label: 'Longest in stock', compare: (a, b) => new Date(a.created_at) - new Date(b.created_at) },
+    { label: 'Price: high to low', compare: (a, b) => (b.purchase_price || 0) - (a.purchase_price || 0) },
+    { label: 'Price: low to high', compare: (a, b) => (a.purchase_price || 0) - (b.purchase_price || 0) },
+  ];
+  const visibleCars = useMemo(
+    () => cars.filter((c) => matchesQuery(c, query)).sort(SORTS[sortIndex].compare),
+    [cars, query, sortIndex]
+  );
+
   const exchangeErrorStyle = { color: theme.loss, fontSize: 13, marginBottom: 8 };
 
   const openCarDetail = (car) => {
@@ -546,6 +561,16 @@ export default function CarListScreen({ navigation }) {
             </View>
           </View>
 
+          {/* Search and sort */}
+          {cars.length > 0 && (
+            <SearchSortBar
+              query={query}
+              onChangeQuery={setQuery}
+              sortLabel={SORTS[sortIndex].label}
+              onCycleSort={() => setSortIndex((i) => (i + 1) % SORTS.length)}
+            />
+          )}
+
           {/* Layout Toggle */}
           <LayoutToggle layoutMode={layoutMode} onChangeLayout={changeLayout} />
 
@@ -567,9 +592,19 @@ export default function CarListScreen({ navigation }) {
               buttonText="Add First Car"
               onButtonPress={() => navigation.navigate('AddTab')}
             />
+          ) : visibleCars.length === 0 ? (
+            <EmptyState
+              icon="magnify"
+              title="No cars match your search"
+              subtitle={`Nothing in stock matches "${query}".`}
+              buttonText="Clear search"
+              buttonIcon="close"
+              onButtonPress={() => setQuery('')}
+            />
           ) : (
             <FlatList
-              data={cars}
+              data={visibleCars}
+              keyboardShouldPersistTaps="handled"
               renderItem={layoutMode === 'full' ? renderFullCard : layoutMode === 'compact' ? renderCompactCard : renderGridCard}
               keyExtractor={item => item.id.toString()}
               contentContainerStyle={styles.listContent}

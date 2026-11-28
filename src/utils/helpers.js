@@ -30,3 +30,18 @@ export const getStockAge = (days, theme) => {
     if (days > 30) return { bg: theme.primaryAccent, fg: theme.onAccent };
     return { bg: theme.profitFill, fg: '#FFFFFF' };
 };
+
+// Lower case and drop spaces and dashes, so "mh01ab" finds "MH-01-AB-1234"
+const normalizeForSearch = (value) =>
+    String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * True when the search text matches the car's plate, model, year, owner count
+ * or any custom text we pass in. An empty search matches every car.
+ */
+export const matchesQuery = (car, query) => {
+    const q = normalizeForSearch(query);
+    if (!q) return true;
+    return [car.plate_number, car.model_name, car.year, car.ownership]
+        .some((field) => normalizeForSearch(field).includes(q));
+};

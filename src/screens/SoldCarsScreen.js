@@ -12,6 +12,8 @@ import { createSoldCarsStyles } from '../styles/soldCarsStyles';
 import { validatePrice } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
 import { useToast } from '../components/Toast';
+import SearchSortBar from '../components/SearchSortBar';
+import { matchesQuery } from '../utils/helpers';
 
 export default function SoldCarsScreen({ navigation }) {
   const { theme } = useTheme();
@@ -27,6 +29,8 @@ export default function SoldCarsScreen({ navigation }) {
   const [actionMenuVisible, setActionMenuVisible] = useState(false);
   const [layoutMode, changeLayout] = useLayoutMode('sold_cars_layout');
   const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState('');
+  const [sortIndex, setSortIndex] = useState(0);
 
   const loadSoldCars = () => {
     try {
@@ -445,6 +449,19 @@ export default function SoldCarsScreen({ navigation }) {
     );
   };
 
+  // Search and sort
+  const saleProfit = (c) => (c.status === 'EXCHANGED' ? 0 : (c.sold_price || 0) - (c.purchase_price || 0));
+  const SORTS = [
+    { label: 'Recently sold', compare: (a, b) => new Date(b.sold_at || b.created_at) - new Date(a.sold_at || a.created_at) },
+    { label: 'Highest profit', compare: (a, b) => saleProfit(b) - saleProfit(a) },
+    { label: 'Lowest profit', compare: (a, b) => saleProfit(a) - saleProfit(b) },
+    { label: 'Sold price: high to low', compare: (a, b) => (b.sold_price || 0) - (a.sold_price || 0) },
+  ];
+  const visibleSoldCars = useMemo(
+    () => soldCars.filter((c) => matchesQuery(c, query)).sort(SORTS[sortIndex].compare),
+    [soldCars, query, sortIndex]
+  );
+
   // Exchanges are not sales, so they are left out of the sale counts and averages
   const soldCount = soldCars.filter((c) => c.status === 'SOLD').length;
 
@@ -497,6 +514,16 @@ export default function SoldCarsScreen({ navigation }) {
             </View>
           </View>
 
+          {/* Search and sort */}
+          {soldCars.length > 0 && (
+            <SearchSortBar
+              query={query}
+              onChangeQuery={setQuery}
+              sortLabel={SORTS[sortIndex].label}
+              onCycleSort={() => setSortIndex((i) => (i + 1) % SORTS.length)}
+            />
+          )}
+
           {/* Layout Toggle */}
           <LayoutToggle layoutMode={layoutMode} onChangeLayout={changeLayout} />
 
@@ -518,9 +545,19 @@ export default function SoldCarsScreen({ navigation }) {
               buttonText="View In-Stock Cars"
               onButtonPress={() => navigation.navigate('CarsTab')}
             />
+          ) : visibleSoldCars.length === 0 ? (
+            <EmptyState
+              icon="magnify"
+              title="No cars match your search"
+              subtitle={`Nothing sold matches "${query}".`}
+              buttonText="Clear search"
+              buttonIcon="close"
+              onButtonPress={() => setQuery('')}
+            />
           ) : (
             <FlatList
-              data={soldCars}
+              data={visibleSoldCars}
+              keyboardShouldPersistTaps="handled"
               renderItem={layoutMode === 'full' ? renderFullCard : layoutMode === 'compact' ? renderCompactCard : renderGridCard}
               keyExtractor={item => item.id.toString()}
               contentContainerStyle={styles.listContent}

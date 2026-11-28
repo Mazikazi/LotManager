@@ -9,6 +9,7 @@ export { default as Skeleton, CardSkeleton, ListSkeleton, StatSkeleton } from '.
 export { default as EmptyState } from './EmptyState';
 export { ToastProvider, useToast } from './Toast';
 export { default as LayoutToggle, useLayoutMode } from './LayoutToggle';
+export { default as SearchSortBar } from './SearchSortBar';
 
 // Contexts
 export { ThemeProvider, useTheme } from '../utils/ThemeContext';

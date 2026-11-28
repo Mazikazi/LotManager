@@ -1,6 +1,7 @@
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { initDB } from './src/db/database';
 import { ThemeProvider, useTheme } from './src/utils/ThemeContext';
 import { SettingsProvider } from './src/utils/SettingsContext';
@@ -13,6 +14,11 @@ import ProfitBreakdownScreen from './src/screens/ProfitBreakdownScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
+const navigationRef = createNavigationContainerRef();
+
+// Ask for fingerprint, face or phone PIN again when the app has been
+// in the background for this long (not for a quick look at the camera or gallery).
+const LOCK_AFTER_MS = 2 * 60 * 1000;
 
 function AppNavigator() {
   const { theme } = useTheme();
@@ -21,8 +27,28 @@ function AppNavigator() {
     initDB();
   }, []);
 
+  useEffect(() => {
+    let leftAt = null;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        leftAt = Date.now();
+      } else if (state === 'active') {
+        const away = leftAt ? Date.now() - leftAt : 0;
+        leftAt = null;
+        if (
+          away > LOCK_AFTER_MS &&
+          navigationRef.isReady() &&
+          navigationRef.getCurrentRoute()?.name !== 'PIN'
+        ) {
+          navigationRef.reset({ index: 0, routes: [{ name: 'PIN' }] });
+        }
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
         screenOptions={{
           headerStyle: {

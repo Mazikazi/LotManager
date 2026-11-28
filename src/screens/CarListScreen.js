@@ -10,7 +10,7 @@ import LayoutToggle, { useLayoutMode } from '../components/LayoutToggle';
 import EmptyState from '../components/EmptyState';
 import { createSharedStyles } from '../styles/sharedStyles';
 import { createCarListStyles } from '../styles/carListStyles';
-import { sanitizeString, validateYear, validatePrice } from '../utils/validation';
+import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
 
 export default function CarListScreen({ navigation }) {
@@ -24,6 +24,9 @@ export default function CarListScreen({ navigation }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [exchangeModalVisible, setExchangeModalVisible] = useState(false);
   const [layoutMode, changeLayout] = useLayoutMode('car_list_layout');
+  const [loadError, setLoadError] = useState(false);
+  const [sellError, setSellError] = useState('');
+  const [exchangeErrors, setExchangeErrors] = useState({});
 
   // Exchange car fields
   const [exchangePlateNumber, setExchangePlateNumber] = useState('');
@@ -49,7 +52,9 @@ export default function CarListScreen({ navigation }) {
         `SELECT SUM(purchase_price) as total FROM cars WHERE status = 'IN'`
       );
       setTotalValue(totalResult?.total || 0);
+      setLoadError(false);
     } catch (error) {
+      setLoadError(true);
     }
   };
 
@@ -64,6 +69,7 @@ export default function CarListScreen({ navigation }) {
   const openSellModal = (car) => {
     setSelectedCar(car);
     setSoldPrice('');
+    setSellError('');
     setModalVisible(true);
   };
 
@@ -77,6 +83,7 @@ export default function CarListScreen({ navigation }) {
     setExchangePrice('');
     setExchangeImageUri(null);
     setExchangeCustomFieldValues({});
+    setExchangeErrors({});
     setExchangeModalVisible(true);
   };
 
@@ -113,16 +120,12 @@ export default function CarListScreen({ navigation }) {
   };
 
   const sellCar = () => {
-    if (!soldPrice) {
-      Alert.alert('Error', 'Please enter sold price');
-      return;
-    }
-
     const cleanPrice = validatePrice(soldPrice);
-    if (cleanPrice == null) {
-      Alert.alert('Error', 'Please enter a valid numeric price');
+    if (cleanPrice == null || cleanPrice <= 0) {
+      setSellError('Enter the selling price, a number above 0');
       return;
     }
+    setSellError('');
 
     try {
       const currentDate = new Date().toISOString();
@@ -140,6 +143,20 @@ export default function CarListScreen({ navigation }) {
   };
 
   const exchangeCar = () => {
+    const has = (id) => allFields.some((f) => f.id === id);
+    const found = validateCarInput({
+      plate: exchangePlateNumber,
+      model: exchangeModelName,
+      year: exchangeYear,
+      price: exchangePrice,
+      enabled: { plate: has('plate_number'), model: has('model_name'), year: has('year'), price: has('purchase_price') },
+    });
+    if (Object.keys(found).length > 0) {
+      setExchangeErrors(found);
+      return;
+    }
+    setExchangeErrors({});
+
     try {
       const currentDate = new Date().toISOString();
 
@@ -151,45 +168,50 @@ export default function CarListScreen({ navigation }) {
       const cleanOwnership = sanitizeString(exchangeOwnership);
       const cleanLoan = sanitizeString(exchangeLoan);
 
-      db.runSync(
-        `UPDATE cars SET status = 'EXCHANGED', sold_price = ?, sold_at = ? WHERE id = ?`,
-        [cleanPrice, currentDate, selectedCar.id]
-      );
+      // Both changes happen together. If anything fails, nothing is saved,
+      // so the old car is never marked as exchanged without the new car being added.
+      db.withTransactionSync(() => {
+        db.runSync(
+          `UPDATE cars SET status = 'EXCHANGED', sold_price = ?, sold_at = ? WHERE id = ?`,
+          [cleanPrice, currentDate, selectedCar.id]
+        );
 
-      db.runSync(
-        `INSERT INTO cars (plate_number, model_name, year, ownership, loan, purchase_price, image_uri) 
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [
-          cleanPlate,
-          cleanModel,
-          cleanYear,
-          cleanOwnership,
-          cleanLoan,
-          cleanPrice,
-          exchangeImageUri || null
-        ]
-      );
+        const result = db.runSync(
+          `INSERT INTO cars (plate_number, model_name, year, ownership, loan, purchase_price, image_uri) 
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            cleanPlate,
+            cleanModel,
+            cleanYear,
+            cleanOwnership,
+            cleanLoan,
+            cleanPrice,
+            exchangeImageUri || null
+          ]
+        );
 
-      const newCarId = db.getFirstSync('SELECT last_insert_rowid() as id')?.id;
-
-      // Save custom field values for the new car
-      if (newCarId) {
-        const customFields = allFields.filter(f => f.custom);
-        customFields.forEach(field => {
-          const value = sanitizeString(exchangeCustomFieldValues[field.id]);
-          if (value) {
-            saveCustomFieldValue(newCarId, field.id, value);
-          }
-        });
-      }
+        // Save custom field values for the new car
+        const newCarId = result.lastInsertRowId;
+        if (newCarId) {
+          const customFields = allFields.filter(f => f.custom);
+          customFields.forEach(field => {
+            const value = sanitizeString(exchangeCustomFieldValues[field.id]);
+            if (value) {
+              saveCustomFieldValue(newCarId, field.id, value);
+            }
+          });
+        }
+      });
 
       Alert.alert('Success', 'Car exchanged successfully!');
       setExchangeModalVisible(false);
       loadCars();
     } catch (error) {
-      Alert.alert('Error', 'Failed to exchange car. Please try again.');
+      Alert.alert('Error', 'Failed to exchange car. Nothing was changed. Please try again.');
     }
   };
+
+  const exchangeErrorStyle = { color: theme.dangerButton, fontSize: 13, marginBottom: 8 };
 
   const openCarDetail = (car) => {
     navigation.navigate('CarDetail', { car, onRefresh: loadCars });
@@ -406,7 +428,16 @@ export default function CarListScreen({ navigation }) {
           <LayoutToggle layoutMode={layoutMode} onChangeLayout={changeLayout} />
 
           {/* Car List */}
-          {cars.length === 0 ? (
+          {loadError ? (
+            <EmptyState
+              icon="alert-circle-outline"
+              title="Couldn't load your cars"
+              subtitle="Your cars are safe. Something went wrong while reading them."
+              buttonText="Try again"
+              buttonIcon="refresh"
+              onButtonPress={loadCars}
+            />
+          ) : cars.length === 0 ? (
             <EmptyState
               icon="car"
               title="No cars in stock"
@@ -455,20 +486,24 @@ export default function CarListScreen({ navigation }) {
                     placeholder="Enter selling price"
                     placeholderTextColor={theme.textSecondary}
                     value={soldPrice}
-                    onChangeText={setSoldPrice}
+                    onChangeText={(v) => { setSoldPrice(v); setSellError(''); }}
                     keyboardType="numeric"
                   />
                 </View>
 
-                {soldPrice && (
+                {sellError ? (
+                  <Text style={{ color: theme.dangerButton, fontSize: 13, marginBottom: 12 }}>{sellError}</Text>
+                ) : null}
+
+                {validatePrice(soldPrice) != null && (
                   <View style={[styles.profitPreview, {
-                    backgroundColor: (parseInt(soldPrice) - (selectedCar?.purchase_price || 0)) >= 0
+                    backgroundColor: (validatePrice(soldPrice) - (selectedCar?.purchase_price || 0)) >= 0
                       ? theme.successButton
                       : theme.dangerButton
                   }]}>
                     <Text style={styles.profitPreviewText}>
-                      {(parseInt(soldPrice) - (selectedCar?.purchase_price || 0)) >= 0 ? 'Profit' : 'Loss'}:
-                      {' '}₹{Math.abs(parseInt(soldPrice) - (selectedCar?.purchase_price || 0)).toLocaleString()}
+                      {(validatePrice(soldPrice) - (selectedCar?.purchase_price || 0)) >= 0 ? 'Profit' : 'Loss'}:
+                      {' '}₹{Math.abs(validatePrice(soldPrice) - (selectedCar?.purchase_price || 0)).toLocaleString()}
                     </Text>
                   </View>
                 )}
@@ -547,39 +582,48 @@ export default function CarListScreen({ navigation }) {
                       {allFields.filter(f => f.id !== 'purchase_price').map((field) => {
                         if (field.id === 'plate_number') {
                           return (
-                            <TextInput
-                              key={field.id}
-                              style={styles.exchangeInput}
-                              placeholder={`New Car ${field.label}`}
-                              placeholderTextColor={theme.textSecondary}
-                              value={exchangePlateNumber}
-                              onChangeText={setExchangePlateNumber}
-                            />
+                            <React.Fragment key={field.id}>
+                              <TextInput
+                                style={styles.exchangeInput}
+                                placeholder={`New Car ${field.label}`}
+                                placeholderTextColor={theme.textSecondary}
+                                value={exchangePlateNumber}
+                                onChangeText={(v) => { setExchangePlateNumber(v); setExchangeErrors((p) => ({ ...p, vehicle: undefined })); }}
+                                autoCapitalize="characters"
+                                autoCorrect={false}
+                              />
+                              {exchangeErrors.vehicle ? <Text style={exchangeErrorStyle}>{exchangeErrors.vehicle}</Text> : null}
+                            </React.Fragment>
                           );
                         }
                         if (field.id === 'model_name') {
                           return (
-                            <TextInput
-                              key={field.id}
-                              style={styles.exchangeInput}
-                              placeholder={`New Car ${field.label}`}
-                              placeholderTextColor={theme.textSecondary}
-                              value={exchangeModelName}
-                              onChangeText={setExchangeModelName}
-                            />
+                            <React.Fragment key={field.id}>
+                              <TextInput
+                                style={styles.exchangeInput}
+                                placeholder={`New Car ${field.label}`}
+                                placeholderTextColor={theme.textSecondary}
+                                value={exchangeModelName}
+                                onChangeText={(v) => { setExchangeModelName(v); setExchangeErrors((p) => ({ ...p, vehicle: undefined })); }}
+                              />
+                              {exchangeErrors.vehicle ? <Text style={exchangeErrorStyle}>{exchangeErrors.vehicle}</Text> : null}
+                            </React.Fragment>
                           );
                         }
                         if (field.id === 'year') {
                           return (
-                            <TextInput
-                              key={field.id}
-                              style={styles.exchangeInput}
-                              placeholder={field.label}
-                              placeholderTextColor={theme.textSecondary}
-                              value={exchangeYear}
-                              onChangeText={setExchangeYear}
-                              keyboardType="numeric"
-                            />
+                            <React.Fragment key={field.id}>
+                              <TextInput
+                                style={styles.exchangeInput}
+                                placeholder={field.label}
+                                placeholderTextColor={theme.textSecondary}
+                                value={exchangeYear}
+                                onChangeText={(v) => { setExchangeYear(v); setExchangeErrors((p) => ({ ...p, year: undefined })); }}
+                                keyboardType="numeric"
+                                maxLength={4}
+                              />
+                              {exchangeErrors.year ? <Text style={exchangeErrorStyle}>{exchangeErrors.year}</Text> : null}
+                            </React.Fragment>
                           );
                         }
                         if (field.id === 'ownership') {
@@ -667,9 +711,10 @@ export default function CarListScreen({ navigation }) {
                             placeholder="Enter purchase price"
                             placeholderTextColor={theme.textSecondary}
                             value={exchangePrice}
-                            onChangeText={setExchangePrice}
+                            onChangeText={(v) => { setExchangePrice(v); setExchangeErrors((p) => ({ ...p, price: undefined })); }}
                             keyboardType="numeric"
                           />
+                          {exchangeErrors.price ? <Text style={exchangeErrorStyle}>{exchangeErrors.price}</Text> : null}
                         </View>
                       )}
                     </View>

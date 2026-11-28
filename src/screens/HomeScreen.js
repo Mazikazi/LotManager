@@ -136,7 +136,7 @@ export default function HomeScreen({ navigation }) {
                 />
               </View>
               <Text style={styles.profitLabel}>
-                {stats.totalProfit >= 0 ? 'Total Profit' : 'Total Loss'}
+                {stats.totalProfit >= 0 ? 'Net Profit' : 'Net Loss'}
               </Text>
               <Text style={styles.profitValue}>
                 {stats.totalProfit >= 0 ? '+' : ''}₹{formatNumber(stats.totalProfit)}

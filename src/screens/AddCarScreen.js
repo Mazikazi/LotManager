@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, TextInput, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, Image } from 'react-native';
+import { View, TextInput, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, Image, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -7,7 +7,7 @@ import { db, saveCustomFieldValue } from '../db/database';
 import { useTheme } from '../utils/ThemeContext';
 import { useCustomFields } from '../utils/useCustomFields';
 import { createShadow, spacing, radius } from '../utils/spacing';
-import { sanitizeString, validateYear, validatePrice } from '../utils/validation';
+import { sanitizeString, validateYear, validatePrice, validateCarInput } from '../utils/validation';
 import GradientBackground from '../components/GradientBackground';
 
 export default function AddCarScreen({ navigation }) {
@@ -22,6 +22,7 @@ export default function AddCarScreen({ navigation }) {
   const [purchasePrice, setPurchasePrice] = useState('');
   const [imageUri, setImageUri] = useState(null);
   const [customFieldValues, setCustomFieldValues] = useState({});
+  const [errors, setErrors] = useState({});
 
   const { getAllFields, loading } = useCustomFields();
   const allFields = getAllFields();
@@ -74,9 +75,29 @@ export default function AddCarScreen({ navigation }) {
     setPurchasePrice('');
     setImageUri(null);
     setCustomFieldValues({});
+    setErrors({});
+  };
+
+  // Clear one error as soon as the user starts fixing it
+  const clearError = (key) => {
+    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
   const saveCar = () => {
+    const has = (id) => allFields.some((f) => f.id === id);
+    const found = validateCarInput({
+      plate: plateNumber,
+      model: modelName,
+      year,
+      price: purchasePrice,
+      enabled: { plate: has('plate_number'), model: has('model_name'), year: has('year'), price: has('purchase_price') },
+    });
+    if (Object.keys(found).length > 0) {
+      setErrors(found);
+      return;
+    }
+    setErrors({});
+
     try {
       // Sanitise all inputs before DB write (OWASP M4)
       const cleanPlate = sanitizeString(plateNumber);
@@ -130,7 +151,11 @@ export default function AddCarScreen({ navigation }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.primaryBg }} edges={['top']}>
       <GradientBackground>
-        <ScrollView style={styles.container}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+        <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
           <View style={styles.content}>
             <Text style={styles.title}>Add New Car</Text>
             <Text style={styles.subtitle}>Fill in the vehicle details</Text>
@@ -176,12 +201,15 @@ export default function AddCarScreen({ navigation }) {
                     <View key={field.id} style={styles.inputGroup}>
                       <Text style={styles.inputLabel}>{field.label}</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, errors.vehicle && styles.inputError]}
                         placeholder={`e.g., MH-01-AB-1234`}
                         placeholderTextColor={theme.inputPlaceholder}
                         value={plateNumber}
-                        onChangeText={setPlateNumber}
+                        onChangeText={(v) => { setPlateNumber(v); clearError('vehicle'); }}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
                       />
+                      {errors.vehicle && <Text style={styles.errorText}>{errors.vehicle}</Text>}
                     </View>
                   );
                 }
@@ -191,12 +219,13 @@ export default function AddCarScreen({ navigation }) {
                     <View key={field.id} style={styles.inputGroup}>
                       <Text style={styles.inputLabel}>{field.label}</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, errors.vehicle && styles.inputError]}
                         placeholder={`e.g., Honda City`}
                         placeholderTextColor={theme.inputPlaceholder}
                         value={modelName}
-                        onChangeText={setModelName}
+                        onChangeText={(v) => { setModelName(v); clearError('vehicle'); }}
                       />
+                      {errors.vehicle && <Text style={styles.errorText}>{errors.vehicle}</Text>}
                     </View>
                   );
                 }
@@ -206,13 +235,15 @@ export default function AddCarScreen({ navigation }) {
                     <View key={field.id} style={styles.inputGroup}>
                       <Text style={styles.inputLabel}>{field.label}</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, errors.year && styles.inputError]}
                         placeholder={`e.g., 2020`}
                         placeholderTextColor={theme.inputPlaceholder}
                         value={year}
-                        onChangeText={setYear}
+                        onChangeText={(v) => { setYear(v); clearError('year'); }}
                         keyboardType="numeric"
+                        maxLength={4}
                       />
+                      {errors.year && <Text style={styles.errorText}>{errors.year}</Text>}
                     </View>
                   );
                 }
@@ -276,13 +307,14 @@ export default function AddCarScreen({ navigation }) {
                     <View key={field.id} style={styles.inputGroup}>
                       <Text style={styles.inputLabel}>{field.label} (₹)</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, errors.price && styles.inputError]}
                         placeholder={`e.g., 500000`}
                         placeholderTextColor={theme.inputPlaceholder}
                         value={purchasePrice}
-                        onChangeText={setPurchasePrice}
+                        onChangeText={(v) => { setPurchasePrice(v); clearError('price'); }}
                         keyboardType="numeric"
                       />
+                      {errors.price && <Text style={styles.errorText}>{errors.price}</Text>}
                     </View>
                   );
                 }
@@ -332,6 +364,7 @@ export default function AddCarScreen({ navigation }) {
             <View style={styles.spacer} />
           </View>
         </ScrollView>
+        </KeyboardAvoidingView>
       </GradientBackground>
     </SafeAreaView>
   );
@@ -470,6 +503,15 @@ const createStyles = (theme) =>
       borderRadius: radius.md,
       fontSize: 16,
       color: theme.textPrimary,
+    },
+    inputError: {
+      borderWidth: 1.5,
+      borderColor: theme.dangerButton,
+    },
+    errorText: {
+      color: theme.dangerButton,
+      fontSize: 13,
+      marginTop: 6,
     },
     buttonGroup: {
       flexDirection: 'row',

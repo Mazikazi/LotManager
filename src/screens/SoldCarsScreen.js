@@ -24,6 +24,7 @@ export default function SoldCarsScreen({ navigation }) {
   const [newSoldPrice, setNewSoldPrice] = useState('');
   const [actionMenuVisible, setActionMenuVisible] = useState(false);
   const [layoutMode, changeLayout] = useLayoutMode('sold_cars_layout');
+  const [loadError, setLoadError] = useState(false);
 
   const loadSoldCars = () => {
     try {
@@ -40,7 +41,9 @@ export default function SoldCarsScreen({ navigation }) {
 
       setTotalRevenue(totals?.revenue || 0);
       setTotalProfit(totals?.profit || 0);
+      setLoadError(false);
     } catch (error) {
+      setLoadError(true);
     }
   };
 
@@ -353,6 +356,9 @@ export default function SoldCarsScreen({ navigation }) {
     );
   };
 
+  // Exchanges are not sales, so they are left out of the sale counts and averages
+  const soldCount = soldCars.filter((c) => c.status === 'SOLD').length;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.primaryBg }} edges={['top']}>
       <GradientBackground>
@@ -373,7 +379,7 @@ export default function SoldCarsScreen({ navigation }) {
               <View style={styles.summaryCardIcon}>
                 <MaterialCommunityIcons name={totalProfit >= 0 ? 'trending-up' : 'trending-down'} size={24} color={theme.textPrimary} />
               </View>
-              <Text style={styles.summaryLabel}>Total Profit</Text>
+              <Text style={styles.summaryLabel}>Profit from Sales</Text>
               <Text style={styles.summaryValue}>
                 {totalProfit >= 0 ? '+' : ''}₹{totalProfit.toLocaleString()}
               </Text>
@@ -383,20 +389,20 @@ export default function SoldCarsScreen({ navigation }) {
           {/* Stats Bar */}
           <View style={styles.statsBar}>
             <View style={styles.statItem}>
-              <Text style={styles.statValue}>{soldCars.length}</Text>
+              <Text style={styles.statValue}>{soldCount}</Text>
               <Text style={styles.statLabel}>Cars Sold</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
               <Text style={styles.statValue}>
-                ₹{soldCars.length > 0 ? formatNumber(Math.round(totalRevenue / soldCars.length)) : '0'}
+                ₹{soldCount > 0 ? formatNumber(Math.round(totalRevenue / soldCount)) : '0'}
               </Text>
               <Text style={styles.statLabel}>Avg. Sale Price</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
               <Text style={styles.statValue}>
-                ₹{soldCars.length > 0 ? formatNumber(Math.round(totalProfit / soldCars.length)) : '0'}
+                ₹{soldCount > 0 ? formatNumber(Math.round(totalProfit / soldCount)) : '0'}
               </Text>
               <Text style={styles.statLabel}>Avg. Profit</Text>
             </View>
@@ -406,13 +412,22 @@ export default function SoldCarsScreen({ navigation }) {
           <LayoutToggle layoutMode={layoutMode} onChangeLayout={changeLayout} />
 
           {/* Sold Cars List */}
-          {soldCars.length === 0 ? (
+          {loadError ? (
+            <EmptyState
+              icon="alert-circle-outline"
+              title="Couldn't load sold cars"
+              subtitle="Your cars are safe. Something went wrong while reading them."
+              buttonText="Try again"
+              buttonIcon="refresh"
+              onButtonPress={loadSoldCars}
+            />
+          ) : soldCars.length === 0 ? (
             <EmptyState
               icon="chart-bar"
               title="No cars sold yet"
               subtitle="Sell your first car to see it here"
               buttonText="View In-Stock Cars"
-              onButtonPress={() => navigation.navigate('Cars')}
+              onButtonPress={() => navigation.navigate('CarsTab')}
             />
           ) : (
             <FlatList

@@ -9,9 +9,10 @@ import { useTheme } from '../utils/ThemeContext';
  * @param {string} title
  * @param {string} subtitle
  * @param {string} [buttonText] - Optional action button text
+ * @param {string} [buttonIcon] - Icon on the action button (default "plus")
  * @param {Function} [onButtonPress] - Optional action button handler
  */
-export default function EmptyState({ icon, title, subtitle, buttonText, onButtonPress }) {
+export default function EmptyState({ icon, title, subtitle, buttonText, buttonIcon = 'plus', onButtonPress }) {
   const { theme } = useTheme();
 
   const styles = StyleSheet.create({
@@ -69,7 +70,7 @@ export default function EmptyState({ icon, title, subtitle, buttonText, onButton
       <Text style={styles.emptySubtext}>{subtitle}</Text>
       {buttonText && onButtonPress && (
         <TouchableOpacity style={styles.addButton} onPress={onButtonPress}>
-          <MaterialCommunityIcons name="plus" size={20} color="#FFFFFF" />
+          <MaterialCommunityIcons name={buttonIcon} size={20} color="#FFFFFF" />
           <Text style={styles.addButtonText}>{buttonText}</Text>
         </TouchableOpacity>
       )}

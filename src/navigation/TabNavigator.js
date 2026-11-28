@@ -37,6 +37,7 @@ export default function TabNavigator() {
           paddingTop: 8,
           ...createShadow(theme, 'tabBar'),
         },
+        tabBarAllowFontScaling: false,
         tabBarActiveTintColor: theme.tabBarActive,
         tabBarInactiveTintColor: theme.tabBarInactive,
         tabBarLabelStyle: {

@@ -16,7 +16,7 @@ import { sanitizeString, validateYear, validatePrice, validateCarInput } from '.
 import GradientBackground from '../components/GradientBackground';
 import { useToast } from '../components/Toast';
 
-export default function CarListScreen({ navigation }) {
+export default function CarListScreen({ navigation, route }) {
   const { theme } = useTheme();
   const toast = useToast();
   const styles = useMemo(() => ({ ...createSharedStyles(theme), ...createCarListStyles(theme) }), [theme]);
@@ -68,9 +68,30 @@ export default function CarListScreen({ navigation }) {
     const unsubscribe = navigation.addListener('focus', () => {
       loadCars();
       reloadFields();
+
     });
     return unsubscribe;
   }, [navigation]);
+
+  // Opened from the Home "slow stock" card, or from "Sell this car" on the details screen
+  useEffect(() => {
+    if (route?.params?.sort === 'longest') {
+      setSortIndex(1);
+      setQuery('');
+      navigation.setParams({ sort: undefined });
+    }
+
+    const sellCarId = route?.params?.sellCarId;
+    if (sellCarId) {
+      navigation.setParams({ sellCarId: undefined });
+      try {
+        const car = db.getFirstSync(`SELECT * FROM cars WHERE id = ? AND status = 'IN'`, [sellCarId]);
+        if (car) openSellModal(car);
+      } catch (error) {
+        // The car list itself shows an error if the database cannot be read
+      }
+    }
+  }, [route?.params?.sort, route?.params?.sellCarId]);
 
   const openSellModal = (car) => {
     setSelectedCar(car);

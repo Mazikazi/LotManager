@@ -21,6 +21,7 @@ export default function HomeScreen({ navigation }) {
     totalProfit: 0,
     totalInvestment: 0,
     exchangeImpact: 0,
+    slowStock: 0,
   });
 
   const loadStats = useCallback(() => {
@@ -42,6 +43,11 @@ export default function HomeScreen({ navigation }) {
         `SELECT SUM(sold_price - purchase_price) as total FROM cars WHERE status = 'EXCHANGED'`
       );
 
+      // Cars that have been in stock for more than 60 days
+      const slow = db.getFirstSync(
+        `SELECT COUNT(*) as count FROM cars WHERE status = 'IN' AND created_at <= datetime('now', '-60 days')`
+      );
+
       const soldProfit = profit?.total || 0;
       const exImpact = exchangeImpact?.total || 0;
 
@@ -53,6 +59,7 @@ export default function HomeScreen({ navigation }) {
         totalProfit: soldProfit + exImpact,
         totalInvestment: investment?.total || 0,
         exchangeImpact: exImpact,
+        slowStock: slow?.count || 0,
       });
     } catch (error) {
     }
@@ -86,6 +93,26 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.content}>
             {/* Header */}
             <Text style={styles.header}>Dashboard</Text>
+
+            {/* Slow stock: the cars that need attention first */}
+            {stats.slowStock > 0 && (
+              <TouchableOpacity
+                style={styles.slowStockCard}
+                onPress={() => navigation.navigate('CarsTab', { sort: 'longest' })}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={`${stats.slowStock} ${stats.slowStock === 1 ? 'car has' : 'cars have'} been in stock for over 60 days. Opens the car list, longest in stock first.`}
+              >
+                <MaterialCommunityIcons name="clock-alert-outline" size={28} color={theme.loss} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.slowStockTitle}>
+                    {stats.slowStock} {stats.slowStock === 1 ? 'car' : 'cars'} unsold for over 60 days
+                  </Text>
+                  <Text style={styles.slowStockHint}>Tap to see the slowest first</Text>
+                </View>
+                <MaterialCommunityIcons name="chevron-right" size={24} color={theme.textSecondary} />
+              </TouchableOpacity>
+            )}
 
             {/* Summary Cards */}
             <View style={styles.summaryRow}>
@@ -250,6 +277,29 @@ const createStyles = (theme) =>
       color: '#FFFFFF',
       fontSize: 32,
       fontWeight: 'bold',
+    },
+    slowStockCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: theme.cardBg,
+      borderRadius: radius.lg,
+      borderLeftWidth: 4,
+      borderLeftColor: theme.lossFill,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+      minHeight: 64,
+      ...createShadow(theme, 'medium'),
+    },
+    slowStockTitle: {
+      fontSize: 16,
+      fontWeight: 'bold',
+      color: theme.textPrimary,
+    },
+    slowStockHint: {
+      fontSize: 13,
+      color: theme.textSecondary,
+      marginTop: 2,
     },
     quickStatsCard: {
       backgroundColor: theme.cardBg,

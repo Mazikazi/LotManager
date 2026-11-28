@@ -492,6 +492,21 @@ export default function CarDetailScreen({ route, navigation }) {
             )}
           </View>
 
+          {/* Sell: the main action for a car in stock. It opens the sell window on the Cars tab. */}
+          {!editMode && car.status === 'IN' && (
+            <TouchableOpacity
+              style={styles.sellButton}
+              onPress={() => navigation.navigate('MainTabs', { screen: 'CarsTab', params: { sellCarId: car.id } })}
+              accessibilityRole="button"
+              accessibilityLabel="Sell this car"
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                <MaterialCommunityIcons name="cash" size={20} color={theme.onAccent} />
+                <Text style={styles.sellButtonText}>Sell this car</Text>
+              </View>
+            </TouchableOpacity>
+          )}
+
           {/* Action Buttons */}
           <View style={styles.actionButtons}>
             {editMode ? (
@@ -520,7 +535,7 @@ export default function CarDetailScreen({ route, navigation }) {
                   onPress={() => setEditMode(true)}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                    <MaterialCommunityIcons name="pencil" size={18} color={theme.onAccent} />
+                    <MaterialCommunityIcons name="pencil" size={18} color={theme.textPrimary} />
                     <Text style={styles.editButtonText}>Edit</Text>
                   </View>
                 </TouchableOpacity>
@@ -769,16 +784,30 @@ const createStyles = (theme) => StyleSheet.create({
     gap: 12,
     marginTop: 10,
   },
-  editButton: {
-    flex: 1,
+  sellButton: {
     backgroundColor: theme.primaryAccent,
     padding: 18,
     borderRadius: radius.lg,
     alignItems: 'center',
+    marginTop: 10,
     ...createShadow(theme, 'medium'),
   },
-  editButtonText: {
+  sellButtonText: {
     color: theme.onAccent,
+    fontSize: 17,
+    fontWeight: 'bold',
+  },
+  editButton: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    borderWidth: 2,
+    borderColor: theme.primaryAccent,
+    padding: 16,
+    borderRadius: radius.lg,
+    alignItems: 'center',
+  },
+  editButtonText: {
+    color: theme.textPrimary,
     fontSize: 17,
     fontWeight: 'bold',
   },
